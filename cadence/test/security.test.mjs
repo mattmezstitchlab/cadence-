@@ -5,7 +5,7 @@ import { applyApiHeaders } from '../server/http.js';
 import { looksLikeJwt, publicAuthConfig } from '../server/identity.js';
 import { accessLive, quotaBucket, shareOpen } from '../server/links.js';
 import { callHandler } from '../server/worker-adapter.js';
-import { apiResponse, routes } from '../worker/index.js';
+import worker, { apiResponse, routes } from '../worker/index.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -23,6 +23,47 @@ test('public auth config never returns the service role', () => {
     url: 'https://example.supabase.co',
     anonKey: 'anon-key',
   });
+});
+
+test('the new publishable key is accepted and the secret key stays out of auth-config', async () => {
+  const publishable = 'sb_publishable_example';
+  const secret = 'sb_secret_example';
+  const url = 'https://suscgxireorcihpppiiy.supabase.co';
+  const env = {
+    NEXT_PUBLIC_SUPABASE_URL: url,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: publishable,
+    SUPABASE_SERVICE_ROLE_KEY: secret,
+  };
+  assert.deepEqual(publicAuthConfig(env), { url, anonKey: publishable });
+  assert.equal(publicAuthConfig({ ...env, NEXT_PUBLIC_SUPABASE_ANON_KEY: secret }), null);
+  assert.equal(looksLikeJwt(publishable), false);
+  assert.equal(looksLikeJwt(secret), false);
+  const opened = await worker.fetch(new Request('https://cadence.local/api/auth-config'), env);
+  assert.equal(opened.status, 200);
+  const config = await opened.json();
+  assert.deepEqual(config, { url, anonKey: publishable });
+  const refused = await worker.fetch(new Request('https://cadence.local/api/auth-config'), {
+    ...env,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: secret,
+  });
+  assert.equal(refused.status, 503);
+
+  const { runWithEnv } = await import('../api/db-client.js');
+  const supabase = (await import('../api/db-client.js')).default;
+  const seen = [];
+  const previous = globalThis.fetch;
+  globalThis.fetch = async (input, options) => {
+    const headers = new Headers(options?.headers);
+    seen.push({ apikey: headers.get('apikey'), authorization: headers.get('authorization') });
+    return new Response('{}', { status: 401, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    await runWithEnv(env, () => supabase.auth.getUser('aaaa.bbbb.cccc'));
+  } finally {
+    globalThis.fetch = previous;
+  }
+  assert.equal(seen.some((call) => call.apikey === secret && call.authorization === 'Bearer aaaa.bbbb.cccc'), true);
+  assert.equal(seen.some((call) => call.apikey === publishable || call.authorization?.includes(publishable)), false);
 });
 
 test('a foreign origin is not reflected', async () => {
