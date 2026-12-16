@@ -8,6 +8,7 @@
   // workers_dev and preview URLs remain closed. No D1, R2 or KV.
   "workers_dev": false,
   "preview_urls": false,
+  "keep_vars": true,
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
