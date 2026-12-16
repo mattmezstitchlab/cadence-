@@ -1,0 +1,122 @@
+[
+  {
+    "id": "photo",
+    "name": "Photo et vidéo",
+    "pattern": "photographe|photographie|photo|vidéaste|videaste|captation|drone|caméra|camera",
+    "position": 1
+  },
+  {
+    "id": "beaute",
+    "name": "Tenues et beauté",
+    "pattern": "coiffure|maquillage|habillage|retouche|tenue|costume|robe|alliance|esthéti|estheti",
+    "position": 2
+  },
+  {
+    "id": "decoration",
+    "name": "Fleurs et décoration",
+    "pattern": "fleur|floral|décoration|decoration|bouquet|centre de table|scénographie|scenographie",
+    "position": 3
+  },
+  {
+    "id": "musique",
+    "name": "Musique et animation",
+    "pattern": "\\bdj\\b|dj set|saxophone|orchestre|musique|musiciens?|dansant|danse|\\bbal\\b|animation|surprise|jeux|duo acoustique",
+    "position": 4
+  },
+  {
+    "id": "technique",
+    "name": "Son, lumière et régie",
+    "pattern": "sonorisation|sono|\\bson\\b|lumière|lumiere|régie|regie|micro|balance|vidéoprojecteur|videoprojecteur|écran led|ecran led",
+    "position": 5
+  },
+  {
+    "id": "scene",
+    "name": "Scène et cachets",
+    "pattern": "scène|scene|concert|tête d.affiche|tete d.affiche|première partie|premiere partie|artiste|plateau|cachet",
+    "position": 6
+  },
+  {
+    "id": "conferences",
+    "name": "Conférences et ateliers",
+    "pattern": "conférence|conference|plénière|pleniere|atelier|formation|table ronde|intervenant|restitution collective|présentation|presentation",
+    "position": 7
+  },
+  {
+    "id": "protocole",
+    "name": "Cérémonie et protocole",
+    "pattern": "cérémonie|ceremonie|baptême|bapteme|mariage civil|laïque|laique|religieu|cortège|cortege|discours|ruban|protocole|remise des prix|entrée en salle|entree en salle|répétition|repetition",
+    "position": 8
+  },
+  {
+    "id": "restauration",
+    "name": "Restauration et boissons",
+    "pattern": "traiteur|repas|dîner|diner|déjeuner|dejeuner|petit-déjeuner|petit-dejeuner|brunch|cocktail|apéritif|aperitif|gâteau|gateau|pièce montée|piece montee|vin d|boisson|\\bbar\\b|catering|food truck|café|cafe|buffet|verre|ravitaillement",
+    "position": 9
+  },
+  {
+    "id": "exposition",
+    "name": "Exposition et médiation",
+    "pattern": "accrochage|galerie|exposition|médiation|mediation|visite guidée|visite guidee|œuvre|oeuvre|éclairage|eclairage",
+    "position": 10
+  },
+  {
+    "id": "sport",
+    "name": "Épreuves sportives",
+    "pattern": "dossard|balisage|échauffement|echauffement|épreuve|epreuve|podium|arbitre|chronométrage|chronometrage|\\bcourse\\b",
+    "position": 11
+  },
+  {
+    "id": "papeterie",
+    "name": "Papeterie et signalétique",
+    "pattern": "faire-part|papeterie|impression|badge|signalétique|signaletique|plan de table",
+    "position": 12
+  },
+  {
+    "id": "transport",
+    "name": "Transport et navettes",
+    "pattern": "navette|transport|voiture|chauffeur|taxi|\\bbus\\b",
+    "position": 13
+  },
+  {
+    "id": "hebergement",
+    "name": "Hébergement",
+    "pattern": "hébergement|hebergement|hôtel|hotel|chambre|logement|airbnb",
+    "position": 14
+  },
+  {
+    "id": "lieu",
+    "name": "Lieu et location",
+    "pattern": "lieu|salle|domaine|tente|chapiteau|loyer",
+    "position": 15
+  },
+  {
+    "id": "accueil",
+    "name": "Accueil et billetterie",
+    "pattern": "accueil|billetterie|billet|porte|hôtesse|hotesse|vestiaire|arrivée|arrivee|ouverture du site",
+    "position": 16
+  },
+  {
+    "id": "securite",
+    "name": "Sécurité et assurances",
+    "pattern": "sécurité|securite|assurance|secours|médical|medical",
+    "position": 17
+  },
+  {
+    "id": "cadeaux",
+    "name": "Cadeaux et attentions",
+    "pattern": "cadeau|dragée|dragee|souvenir|faveur",
+    "position": 18
+  },
+  {
+    "id": "logistique",
+    "name": "Production et logistique",
+    "pattern": "logistique|démontage|demontage|montage|chargement|livraison|nettoyage|rangement|bénévole|benevole|mise en place|restitution|installation",
+    "position": 19
+  },
+  {
+    "id": "autres",
+    "name": "Autres dépenses",
+    "pattern": null,
+    "position": 20
+  }
+]

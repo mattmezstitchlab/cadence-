@@ -25,7 +25,7 @@ Le service worker ne met en cache ni `/api/` ni les données privées. Le pack d
 
 ## Catalogue budgétaire
 
-`expense_defaults` est vide sur `https://suscgxireorcihpppiiy.supabase.co`. Le projet d’origine n’a pas pu être identifié : sa référence n’est pas dans Git. La prendre dans Vercel, sur le déploiement `cadence-evenements-crh0.arcada.app`, variable `NEXT_PUBLIC_SUPABASE_URL`, puis lancer `npm run export:expenses` en lecture seule. Ne pas inventer les motifs et ne pas lire un autre produit du compte.
+La base d’origine est abandonnée. Le référentiel officiel est `migrations/0004_expense_defaults_v1.sql` : une nomenclature nouvelle, pas une récupération. Vingt catégories, aucun montant. ChatGPT peut l’appliquer sur la table vide. Ne pas relancer les migrations 0001 à 0003.
 
 ## Recette
 

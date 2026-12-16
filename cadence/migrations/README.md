@@ -14,20 +14,11 @@ Les 12 types d’événements déjà récupérés sont dans [`seeds/event_format
 
 ## expense_defaults
 
-Le projet neuf `suscgxireorcihpppiiy` a déjà reçu les trois migrations. Ne pas les relancer. Son catalogue de catégories est vide.
+Les trois premières migrations sont déjà appliquées. Ne pas les relancer. La base d’origine est inaccessible : ne plus la chercher.
 
-La référence du projet d’origine n’est pas dans Git, ni dans le bundle public de `cadence-evenements-crh0.arcada.app`. Elle est seulement dans la variable Vercel `NEXT_PUBLIC_SUPABASE_URL` de ce déploiement. Les autres projets du compte GitHub ne sont pas Cadence : ne pas les lire.
+Le référentiel officiel est la version nouvelle [`0004_expense_defaults_v1.sql`](0004_expense_defaults_v1.sql). Ce n’est pas un export. Il ne contient aucun tarif. Vingt catégories communes couvrent les douze types d’événements. Le moteur inchangé prend la première correspondance, puis la catégorie `Autres dépenses` si rien ne correspond.
 
-Export, en lecture seule, jamais vers le projet neuf :
-
-```bash
-ORIGINAL_SUPABASE_URL=https://<ref-origine>.supabase.co \
-ORIGINAL_SUPABASE_KEY=<clé de lecture, hors Git> \
-node scripts/export-expense-defaults.mjs export.json
-node scripts/import-expense-defaults.mjs export.json
-```
-
-La seconde commande n’écrit rien. Elle affiche l’`INSERT` à coller dans le SQL du projet neuf. Un export vide est refusé. Le script d’export refuse `suscgxireorcihpppiiy` et n’envoie qu’un `GET`.
+À coller une seule fois dans le SQL du projet neuf, tant que la table est vide. Le script refuse de s’exécuter si des lignes existent déjà.
 
 ## Recette d’isolation
 
