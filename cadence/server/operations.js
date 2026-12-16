@@ -52,12 +52,11 @@ export function unpack(row) {
 }
 let defaults;
 async function categories() {
-  if (!defaults) {
-    const { data, error } = await supabase.from('expense_defaults').select('id,name,pattern').order('position');
-    if (error) throw error;
-    defaults = data;
-  }
-  return defaults;
+  if (defaults?.length) return defaults;
+  const { data, error } = await supabase.from('expense_defaults').select('id,name,pattern').order('position');
+  if (error) throw error;
+  if (data.length) defaults = data;
+  return data;
 }
 function fromMoment(m, plan, templates) {
   const name = m.name + ' ' + (plan.providers.find((p) => p.id === m.provider)?.role || '');

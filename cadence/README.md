@@ -17,18 +17,23 @@ Les liens partagés expirent au bout de 90 jours. Les désactiver ou supprimer l
 
 ## Hors-ligne
 
-Le service worker ne met en cache ni `/api/` ni les données privées. Le pack du jour J reste chiffré dans l’appareil. Cloudflare sert les assets hachés ; le repli HTML ne s’applique pas aux API parce que le Worker passe devant `/api/*`.
+Le service worker ne met en cache ni `/api/` ni les données privées. Le pack du jour J reste chiffré dans l’appareil. Cloudflare sert les assets hachés ; le repli HTML ne s’applique pas aux API parce que le Worker passe devant `/api/*`. Ce comportement a été exécuté dans workerd, pas seulement supposé.
+
+## Préproduction réservée
+
+`https://cadence.omnibar.workers.dev` est le nom réservé. `workers_dev` et les URL de preview restent fermés : l’adresse ne sert rien tant qu’un déploiement privé n’est pas décidé. Pas de D1, R2 ni KV.
 
 ## Vérifier
 
 ```bash
 npm run check
+npm run test:worker
 npm run lint
 npm run build
 npm run preprod:check
 ```
 
-`npm run dev:worker` sert une préproduction locale sur `127.0.0.1:8787` après copie de `.dev.vars.example` vers `.dev.vars`. Ne pas lancer `wrangler deploy`.
+`npm run test:worker` exécute les handlers dans workerd : documents, accès, révisions, quotas, repli SPA et script hors-ligne. `npm run dev:worker` sert une préproduction locale sur `127.0.0.1:8787` après copie de `.dev.vars.example` vers `.dev.vars`. Ne pas lancer `wrangler deploy`.
 
 ## Ce qui demande une action manuelle
 

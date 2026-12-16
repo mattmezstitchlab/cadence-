@@ -1,0 +1,278 @@
+import { spawn } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+
+const root = new URL('..', import.meta.url);
+const USER = '11111111-1111-4111-8111-111111111111';
+const TOKEN = `${'a'.repeat(24)}.${'b'.repeat(24)}.${'c'.repeat(24)}`;
+const book = {
+  currency: 'EUR',
+  categories: [{ id: 'divers', name: 'Divers', cap: null }],
+  lines: [],
+  journal: [],
+  contacts: [],
+  assignments: [],
+  docs: [],
+  routes: '',
+  parking: '',
+  address: '',
+  waiting: [],
+};
+const event = {
+  id: 'evt-1',
+  workspace: USER,
+  owner_id: USER,
+  format_id: 'mariage',
+  title: 'Essai',
+  venue: 'Lieu',
+  date: '2027-06-26',
+  budget: 0,
+  guests: 0,
+  tracks: [{ id: 'prep', name: 'Préparatifs', icon: 'sparkles', color: 'peach' }],
+  moments: [],
+  providers: { items: [], book },
+  tasks: [],
+  share_key: null,
+  revision: 1,
+};
+const plan = {
+  format_id: 'mariage',
+  title: 'Essai',
+  venue: 'Lieu',
+  date: '2027-06-26',
+  budget: 0,
+  guests: 0,
+  tracks: event.tracks,
+  moments: [],
+  providers: [],
+  tasks: [],
+  book,
+};
+const accessRow = {
+  id: '22222222-2222-4222-8222-222222222222',
+  event_id: 'evt-1',
+  name: 'Léa',
+  role: 'coordinator',
+  target: '',
+  finance: false,
+  place: true,
+  needs: false,
+  expires_at: '2027-06-26T00:00:00.000Z',
+  revoked_at: null,
+};
+
+function start(args) {
+  const child = spawn('npx', ['wrangler', 'dev', '--local', '--ip', '127.0.0.1', ...args], {
+    cwd: new URL('.', root),
+    env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let log = '';
+  child.stdout.on('data', (chunk) => { log += chunk; });
+  child.stderr.on('data', (chunk) => { log += chunk; });
+  const ready = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(log.slice(-2000) || 'Wrangler did not start')), 40000);
+    const watch = () => {
+      if (/Ready on|localhost:|127\.0\.0\.1:/.test(log)) {
+        clearTimeout(timer);
+        resolve(log);
+      }
+    };
+    child.stdout.on('data', watch);
+    child.stderr.on('data', watch);
+    child.on('exit', (code) => {
+      clearTimeout(timer);
+      reject(new Error(`wrangler exited ${code}\n${log.slice(-2000)}`));
+    });
+  });
+  return { child, ready, log: () => log };
+}
+async function stop(child) {
+  child.kill('SIGTERM');
+  await new Promise((resolve) => child.once('exit', resolve));
+}
+async function json(url, options) {
+  const response = await fetch(url, options);
+  const text = await response.text();
+  let body = null;
+  try { body = JSON.parse(text); } catch { body = text; }
+  return { status: response.status, type: response.headers.get('content-type') || '', body, text };
+}
+const auth = { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' };
+
+const failures = [];
+function check(name, condition, detail) {
+  if (condition) console.log('ok', name);
+  else {
+    failures.push(name + (detail ? `: ${detail}` : ''));
+    console.error('FAIL', name, detail || '');
+  }
+}
+
+const config = readFileSync(new URL('./wrangler.jsonc', root), 'utf8');
+check('workers.dev stays closed', /"workers_dev": false/.test(config));
+check('no D1, R2 or KV', !/"d1_|"r2_|"kv_/.test(config));
+check('API precedes assets', config.includes('"/api/*"'));
+
+const harness = start(['--config', 'test/runtime/wrangler.jsonc', '--port', '8788']);
+try {
+  await harness.ready;
+  const probe = await json('http://127.0.0.1:8788/probe');
+  check('probe is JSON from workerd', probe.status === 200 && probe.type.includes('application/json'), JSON.stringify(probe.body));
+  const caps = probe.body;
+  check('Buffer decodes base64', caps.decoded === 'hello', JSON.stringify(caps));
+  check('node:crypto runs', typeof caps.hash === 'string' && caps.hash.length === 12 && caps.uuid.includes('-'));
+  check('AsyncLocalStorage is request-local', caps.asyncLocal === 'ok' && caps.runtimeStore === 'empty', JSON.stringify(caps));
+  check('fetch accepts file bytes', [caps.bufferBody, caps.bytesBody, caps.blobBody].includes('accepted'), JSON.stringify(caps));
+  console.log('probe', JSON.stringify(caps));
+
+  await json('http://127.0.0.1:8788/setup', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ rows: { events: [event], event_access: [], event_seating: [{ event_id: 'evt-1', people: [], tables: [], journal: [], revision: 1 }] } }),
+  });
+  const uploaded = await json('http://127.0.0.1:8788/api/documents', {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify({ eventId: 'evt-1', name: 'note.txt', type: 'text/plain', base64: 'aGVsbG8=' }),
+  });
+  check('document upload', uploaded.status === 201 && uploaded.body.size === 5 && uploaded.type.includes('json'), JSON.stringify(uploaded.body));
+  const debug = await json('http://127.0.0.1:8788/debug');
+  const fetched = await json('http://127.0.0.1:8788/api/documents?eventId=evt-1&id=' + uploaded.body.id, { headers: auth });
+  check('document download round-trip', fetched.status === 200 && fetched.body.base64 === 'aGVsbG8=', JSON.stringify(fetched.body));
+  const badFile = await json('http://127.0.0.1:8788/api/documents', {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify({ eventId: 'evt-1', name: 'x', type: 'application/zip', base64: 'aGVsbG8=' }),
+  });
+  check('document rejection stays JSON', badFile.status === 400 && badFile.type.includes('json'), JSON.stringify(badFile.body));
+
+  const created = await json('http://127.0.0.1:8788/api/access', {
+    method: 'POST',
+    headers: auth,
+    body: JSON.stringify({ eventId: 'evt-1', name: 'Léa', role: 'coordinator', finance: false, place: true, needs: false }),
+  });
+  check('access creation', created.status === 201 && created.body.expires_at && created.body.revoked_at === null, JSON.stringify(created.body));
+  const listed = await json('http://127.0.0.1:8788/api/access?eventId=evt-1', { headers: auth });
+  check('access list', listed.status === 200 && listed.body.access.length === 1 && Array.isArray(listed.body.tables), JSON.stringify(listed.body));
+  const removed = await json('http://127.0.0.1:8788/api/access', {
+    method: 'DELETE',
+    headers: auth,
+    body: JSON.stringify({ eventId: 'evt-1', id: created.body.id }),
+  });
+  check('access revocation', removed.status === 200 && removed.body.ok === true, JSON.stringify(removed.body));
+
+  await json('http://127.0.0.1:8788/setup', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      rows: {
+        events: [event],
+        event_access: [{ ...accessRow, expires_at: '2020-01-01T00:00:00.000Z' }],
+        event_seating: [{ event_id: 'evt-1', people: [], tables: [], journal: [], revision: 1 }],
+      },
+    }),
+  });
+  const expired = await json('http://127.0.0.1:8788/api/day?equipe=' + accessRow.id);
+  check('expired team link is JSON 403', expired.status === 403 && expired.type.includes('json'), JSON.stringify(expired.body));
+  await json('http://127.0.0.1:8788/setup', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ rows: { events: [event], event_access: [accessRow], event_seating: [{ event_id: 'evt-1', people: [], tables: [], journal: [], revision: 1 }] } }),
+  });
+  const dayView = await json('http://127.0.0.1:8788/api/day?equipe=' + accessRow.id);
+  check('live team link', dayView.status === 200 && dayView.body.role === 'coordinator' && dayView.body.version === '1:1', JSON.stringify(dayView.body));
+  await json('http://127.0.0.1:8788/setup', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ quota: 'exceeded', rows: { events: [event], event_access: [accessRow], event_seating: [] } }),
+  });
+  const limited = await json('http://127.0.0.1:8788/api/day?equipe=' + accessRow.id);
+  check('team quota is JSON 429', limited.status === 429 && limited.type.includes('json'), JSON.stringify(limited.body));
+
+  const conflict = await json('http://127.0.0.1:8788/api/events', {
+    method: 'PUT',
+    headers: auth,
+    body: JSON.stringify({ id: 'evt-1', revision: 4, event: plan }),
+  });
+  check('stale planning revision is JSON 409', conflict.status === 409 && conflict.type.includes('json'), JSON.stringify(conflict.body));
+  await json('http://127.0.0.1:8788/setup', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ rows: { events: [structuredClone(event)] } }),
+  });
+  const saved = await json('http://127.0.0.1:8788/api/events', {
+    method: 'PUT',
+    headers: auth,
+    body: JSON.stringify({ id: 'evt-1', revision: 1, event: plan }),
+  });
+  check('current planning revision is saved', saved.status === 200 && saved.body.revision === 2, JSON.stringify(saved.body));
+  await json('http://127.0.0.1:8788/setup', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      loseUpdate: true,
+      rows: {
+        events: [structuredClone(event)],
+        event_access: [accessRow],
+        event_seating: [{
+          event_id: 'evt-1',
+          revision: 3,
+          tables: [{ id: 'table-1', name: 'Table 1' }],
+          people: [{ id: 'guest-1', first: 'Camille', last: 'Martin', table: '', locked: false, status: 'confirmed' }],
+          journal: [],
+        }],
+      },
+    }),
+  });
+  const seat = await json('http://127.0.0.1:8788/api/day?equipe=' + accessRow.id, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      op: { id: '33333333-3333-4333-8333-333333333333', at: '2026-12-16T12:00:00.000Z', type: 'seat', target: 'guest-1', from: '', value: 'table-1' },
+    }),
+  });
+  check('lost day revision is JSON 409', seat.status === 409 && seat.type.includes('json'), JSON.stringify(seat.body));
+  console.log('upload body', JSON.stringify(debug.body));
+} finally {
+  await stop(harness.child);
+}
+
+if (failures.length) {
+  console.error(failures.join('\n'));
+  process.exit(1);
+}
+
+const app = start(['--port', '8787']);
+try {
+  await app.ready;
+  const page = await fetch('http://127.0.0.1:8787/inconnu');
+  const pageType = page.headers.get('content-type') || '';
+  const pageText = await page.text();
+  check('SPA fallback stays outside the API', page.status === 200 && pageType.includes('text/html') && pageText.includes('id="root"'), pageType);
+  const shell = await fetch('http://127.0.0.1:8787/cadence-worker.js');
+  const shellType = shell.headers.get('content-type') || '';
+  const shellText = await shell.text();
+  check('offline worker is JavaScript', shell.ok && !shellType.includes('text/html') && shellText.includes("startsWith('/api/')"), shellType);
+  const html = await (await fetch('http://127.0.0.1:8787/')).text();
+  const asset = html.match(/\/assets\/[^"']+\.js/)?.[0];
+  const assetResponse = asset ? await fetch('http://127.0.0.1:8787' + asset) : null;
+  const assetType = assetResponse?.headers.get('content-type') || '';
+  check('hashed asset is not the SPA shell', !!assetResponse?.ok && !assetType.includes('text/html'), asset + ' ' + assetType);
+  const missing = await json('http://127.0.0.1:8787/api/inexistant');
+  check('unknown API route is JSON 404', missing.status === 404 && missing.type.includes('json') && missing.body.error === 'Introuvable.');
+  const broken = await json('http://127.0.0.1:8787/api/documents', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${TOKEN}` },
+    body: JSON.stringify({ eventId: 'evt-1' }),
+  });
+  check('unconfigured API error is JSON 500', broken.status === 500 && broken.type.includes('json') && !String(broken.text).includes('<html'), JSON.stringify(broken.body));
+} finally {
+  await stop(app.child);
+}
+
+if (failures.length) {
+  console.error(failures.join('\n'));
+  process.exit(1);
+}
+console.log('worker runtime checks passed');

@@ -1,6 +1,7 @@
 import supabase from './db-client.js';
 import { applyApiHeaders } from '../server/http.js';
 import { randomUUID } from 'node:crypto';
+import { Buffer } from 'node:buffer';
 import { authorize, apiError, requireThat, uid, text, essentialDocs } from '../server/operations.js';
 const formats = {
   'image/jpeg': 'jpg',
