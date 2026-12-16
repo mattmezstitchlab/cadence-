@@ -116,6 +116,16 @@ a svg,
   font: 500 34px var(--display);
   color: var(--ink);
 }
+.account-form {
+  display: grid;
+  gap: 10px;
+  width: min(360px, 100%);
+  text-align: left;
+}
+.account-form input {
+  width: 100%;
+  box-sizing: border-box;
+}
 .spin {
   animation: spin 1s linear infinite;
 }

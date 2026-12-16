@@ -1,67 +1,74 @@
-# Migrations Cadence
+# Migrations et accès à préparer
 
-Deux fichiers, dans l’ordre, sur un projet Supabase **neuf et réservé à Cadence** :
+Appliquer, dans l’ordre, sur un projet Supabase **neuf et réservé à Cadence** :
 
-1. [`0001_schema.sql`](0001_schema.sql) — tables, contraintes, bucket privé `cadence-files`, catalogue des 12 types d’événements.
-2. [`0002_auth_rls.sql`](0002_auth_rls.sql) — profil lié à `auth.users`, RLS sans aucune autorisation publique, table de quota encore inactive.
+1. [`0001_schema.sql`](0001_schema.sql)
+2. [`0002_auth_rls.sql`](0002_auth_rls.sql)
+3. [`0003_quotas.sql`](0003_quotas.sql)
 
-L’API actuelle passe par la clé service, qui ignore le RLS. Tant que ce n’est pas changé, le RLS protège seulement l’API auto-générée de Supabase. Il ne faut pas donner la clé anonyme au navigateur pour lire les tables.
+L’API utilise la clé service, qui ignore le RLS. Cette clé reste un secret Cloudflare. Elle ne va ni dans Git, ni dans le navigateur.
 
-## Catalogue récupéré
+## Catalogue
 
-`event_formats` a été lu le 16 décembre 2026 par `GET /api/formats` sur le déploiement existant, sans écrire et sans lire d’événement. Les 12 types sont : mariage, anniversaire, réception privée, baptême, séminaire, soirée d’entreprise, concert, festival, inauguration, vernissage, événement sportif, sur mesure. Les couvertures pointent vers les images déjà présentes dans `public/images/`.
+Les 12 types d’événements déjà récupérés sont dans [`seeds/event_formats.json`](seeds/event_formats.json). Ne pas les remplacer.
 
-Empreinte SHA-256 de [`seeds/event_formats.json`](seeds/event_formats.json) :
+## expense_defaults
 
-`923e23bc98562706f1f61b162fddbdb20037cf36e84f5ae41628cc634988ed7d`
+Toujours absent du dépôt et d’une route de lecture. Ne pas inventer les motifs.
 
-## Blocage : expense_defaults
-
-Ces lignes ne sont ni dans Git, ni derrière une route de lecture. Elles n’ont pas été remplacées. Sans elles, un moment qui a un coût ne peut pas recevoir de catégorie budgétaire.
-
-À exécuter en lecture seule sur le projet **actuel**, puis à coller dans le projet neuf :
+Sur le projet **d’origine**, en lecture seule :
 
 ```sql
-select id, name, pattern, position
-from public.expense_defaults
-order by position;
+select jsonb_agg(
+  jsonb_build_object('id', id, 'name', name, 'pattern', pattern, 'position', position)
+  order by position
+)
+from public.expense_defaults;
 ```
 
-Ne pas inventer les motifs `pattern` : ce sont eux qui classent automatiquement les dépenses.
+Le même texte est dans [`../scripts/export-expense-defaults.sql`](../scripts/export-expense-defaults.sql). Enregistrer le JSON, puis :
 
-## Comptes et plusieurs appareils
+```bash
+node scripts/import-expense-defaults.mjs export.json
+```
 
-`0002` prépare `profiles` et `events.owner_id`. L’application utilise encore le jeton de navigateur `cadence.espace`. L’inscription, la connexion, la récupération de mot de passe et la reprise d’un espace sur un autre appareil ne sont pas branchées : elles ne peuvent pas être vérifiées sans le projet neuf.
+La commande n’écrit rien en base. Elle affiche l’`INSERT` à coller dans le projet neuf. Un export vide est refusé.
 
-Les colonnes `share_expires_at`, `expires_at`, `revoked_at`, `guest_expires_at` et `dj_expires_at` sont prêtes. L’API ne les applique pas encore. La révocation actuelle reste la suppression du lien. `request_limits` n’est écrite par aucune route : il n’y a donc pas de limite active.
+## Liens, comptes, sauvegardes
 
-## Suppression
+- Propriétaire : `events.owner_id`, identique sur tous les appareils du compte.
+- Partage, équipe, invité et DJ : expiration à 90 jours. La suppression ou la désactivation révoque le lien.
+- `0003` active le quota. Sans cette fonction, les liens publics répondent `503` au lieu de rester ouverts.
+- Activer les sauvegardes quotidiennes de la base et du bucket `cadence-files`, puis en essayer la restauration sur une copie.
 
-`0001` efface en cascade la salle, les anciens invités, les accès et la playlist quand l’événement disparaît. L’API retire aussi ces lignes, puis tous les fichiers du bucket, par pages de 1 000. Ce chemin n’a pas été exécuté contre une base.
+## Supabase — à faire dans le tableau de bord
 
-## Sauvegardes
+- Créer le projet neuf.
+- Exécuter les trois SQL.
+- Exporter `expense_defaults` depuis le projet d’origine.
+- Authentication → URL configuration : `http://127.0.0.1:8787` pour le local, et seulement l’adresse privée de préproduction ensuite. Flux PKCE. Les redirections utilisées sont `/` et `/?compte`.
+- Authentication → Providers : e-mail, avec confirmation si elle doit être exigée.
+- Ne pas copier la clé service dans une variable `NEXT_PUBLIC_` ou `VITE_`.
 
-`db-wake.js` ne sauvegarde rien. Il tente seulement de réveiller un projet en pause.
+## Cloudflare — à faire dans le tableau de bord
 
-À activer dans le projet neuf, avant toute donnée réelle :
+- Créer un Worker nommé `cadence`, sans le déployer depuis cette branche tant que la préproduction n’est pas décidée.
+- Réglages déjà dans `wrangler.jsonc` : `nodejs_compat`, assets `./dist`, `/api/*` traité par le Worker, pas de sous-domaine `workers.dev`, pas d’URL de preview publique.
+- Secrets, jamais dans Git :
 
-- sauvegardes quotidiennes Supabase, ou la restauration à un instant donné si l’offre le permet ;
-- un essai de restauration vers un second projet, pas vers la seule copie ;
-- un export séparé de `event_formats` et `expense_defaults` avant cet essai.
+```bash
+wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+```
 
-Restaurer : Dashboard Supabase → Database → Backups → Restore, puis vérifier que les variables Vercel pointent encore vers le même projet. Les fichiers du bucket `cadence-files` ne sont pas tous couverts par une sauvegarde de base : activer aussi la sauvegarde Storage proposée par Supabase, sinon un export du bucket doit être conservé à part.
+- Variables publiques du Worker, pas secrètes : `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+- Laisser `FULLSTACK_PROJECT_REF` et `FULLSTACK_RESTORE_API_URL` vides tant qu’aucun réveil de base n’est voulu.
+- Pour une préproduction privée : Cloudflare Access devant le Worker, ou seulement `wrangler dev` en local. Ne pas attacher le domaine public.
 
-## Accès encore nécessaires
+## Local
 
-Supabase, projet neuf :
+```bash
+cp .dev.vars.example .dev.vars
+npm run dev:worker
+```
 
-- URL du projet et clé service, posées seulement dans l’environnement serveur ;
-- éditeur SQL pour les deux migrations ;
-- lecture SQL du projet actuel, limitée à `expense_defaults` ;
-- fournisseur d’e-mail d’Auth, quand la connexion sera branchée.
-
-Vercel, sans publier cette branche :
-
-- dépôt `mattmezstitchlab/cadence-` ;
-- répertoire racine `cadence` ;
-- variables ci-dessus sur un environnement de prévisualisation, pas sur le domaine public, tant que les essais de la phase 3 ne sont pas faits.
+`.dev.vars` est ignoré par Git.

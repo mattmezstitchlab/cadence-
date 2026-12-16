@@ -38,6 +38,7 @@ import {
   Tent,
   Trash2,
   Truck,
+  UserRound,
   UserRoundCheck,
   UsersRound,
   Utensils,
@@ -548,6 +549,11 @@ export function Header({
           {!readOnly && (
             <IconButton label="Guide de la grille" className="help-button" onClick={() => open({ kind: 'help' })}>
               <CircleHelp size={20} />
+            </IconButton>
+          )}
+          {!readOnly && (
+            <IconButton label="Compte" onClick={() => window.location.assign('/?compte')}>
+              <UserRound size={20} />
             </IconButton>
           )}
           {active && !readOnly && active.providers.length > 0 && (

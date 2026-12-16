@@ -1,4 +1,5 @@
 import type { Book, Line, VendorInfo } from './management';
+import { currentToken } from './session';
 export type Track = { id: string; name: string; color: string; icon: string };
 export type Provider = VendorInfo & {
   id: string;
@@ -96,8 +97,6 @@ export const musicAccess = params.has('musique')
   : params.has('dj')
     ? `dj=${encodeURIComponent(params.get('dj') || '')}`
     : '';
-const token = getLocal('espace') || newId();
-if (!linkKey && !musicAccess && !teamKey) setLocal('espace', token);
 export class RequestError extends Error {
   status: number;
   constructor(message: string, status: number) {
@@ -106,12 +105,15 @@ export class RequestError extends Error {
   }
 }
 export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  const access = linkKey || musicAccess || teamKey ? null : await currentToken();
+  if (!access && !linkKey && !musicAccess && !teamKey)
+    throw new RequestError('Connectez-vous pour ouvrir votre espace.', 401);
   const res = await fetch('/api/' + path, {
     method,
     signal: path.startsWith('day?') && AbortSignal.timeout ? AbortSignal.timeout(15000) : undefined,
     headers: {
       'Content-Type': 'application/json',
-      ...(linkKey || musicAccess || teamKey ? {} : { Authorization: `Bearer ${token}` }),
+      ...(access ? { Authorization: `Bearer ${access}` } : {}),
     },
     body: body ? JSON.stringify(body) : undefined,
   });

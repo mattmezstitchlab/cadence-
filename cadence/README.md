@@ -1,29 +1,35 @@
 # Cadence
 
-Application de planning et de coordination pour les mariages et les autres types d’événements déjà présents dans le catalogue. Cette branche prépare l’exploitation. Elle n’est pas un déploiement public.
+Application de planning et de coordination. L’hébergement retenu est Cloudflare Workers, avec les assets Vite. Cette branche n’est pas une mise en production.
 
-## Ce qui est fait
+## Runtime
 
-- Les scripts rrweb, Design Arena et le sélecteur d’éléments sont retirés. Aucun `postMessage` ne reste dans l’application.
-- Les réponses HTTP portent des en-têtes restrictifs. Une origine étrangère ne reçoit pas le droit CORS.
-- `npm audit` ne signale plus de vulnérabilité. `react-router-dom` et `framer-motion` n’étaient pas utilisés et ont été retirés.
-- Le catalogue `event_formats` d’origine (12 types) est enregistré dans [`migrations/seeds/event_formats.json`](migrations/seeds/event_formats.json) et dans [`migrations/0001_schema.sql`](migrations/0001_schema.sql).
-- Les photos servies par l’application restent dans `public/images/`.
+- `worker/index.js` répond en JSON sur `/api/*` avant le repli de l’application.
+- Les fonctions existantes restent derrière un adaptateur. Les moteurs de planning, d’invités, de budget et de jour J ne sont pas réécrits.
+- `nodejs_compat` fournit `crypto`, `Buffer` et le stockage asynchrone utilisés par les API.
+- La clé service n’est lue que dans le Worker. `/api/auth-config` ne renvoie que l’URL publique et la clé anonyme, et refuse de les renvoyer si elles sont égales à la clé service.
 
-## Ce qui reste bloqué
+## Auth
 
-Voir [`migrations/README.md`](migrations/README.md). En résumé : pas encore de projet Supabase dédié, pas de copie de `expense_defaults`, pas de connexion par compte, pas de sauvegarde activée, pas de déploiement de cette branche.
+L’espace organisateur exige une session Supabase : inscription, connexion, récupération, puis les mêmes événements sur chaque appareil via `owner_id`. Les liens `partage`, `equipe`, `musique`, `dj` et le pack hors-ligne ne demandent pas de compte. Un ancien jeton `cadence.espace` peut être rattaché une fois, seulement s’il n’a pas déjà de propriétaire.
 
-## Variables
+Les liens partagés expirent au bout de 90 jours. Les désactiver ou supprimer l’accès les révoque. Chaque adresse est limitée à 60 demandes par lien et par heure après application de `migrations/0003_quotas.sql`.
 
-Les noms sont dans [`.env.example`](.env.example). Aucune valeur secrète ne va dans le dépôt. La clé `SUPABASE_SERVICE_ROLE_KEY` reste sur le serveur.
+## Hors-ligne
 
-## Vérifier en local
+Le service worker ne met en cache ni `/api/` ni les données privées. Le pack du jour J reste chiffré dans l’appareil. Cloudflare sert les assets hachés ; le repli HTML ne s’applique pas aux API parce que le Worker passe devant `/api/*`.
+
+## Vérifier
 
 ```bash
 npm run check
 npm run lint
 npm run build
+npm run preprod:check
 ```
 
-Le répertoire racine Vercel du projet doit être `cadence`, pas la racine du dépôt. Ne pas réécrire `/api` vers `index.html` : les fonctions doivent répondre en JSON.
+`npm run dev:worker` sert une préproduction locale sur `127.0.0.1:8787` après copie de `.dev.vars.example` vers `.dev.vars`. Ne pas lancer `wrangler deploy`.
+
+## Ce qui demande une action manuelle
+
+Voir [`migrations/README.md`](migrations/README.md).

@@ -1,0 +1,11 @@
+# Local and private preproduction only. Copy to .dev.vars. Never commit .dev.vars.
+# The anon key is public by design and is sent to the browser by /api/auth-config.
+# SUPABASE_SERVICE_ROLE_KEY must never be prefixed for Vite and never returned to the browser.
+
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+
+# Optional. Leave empty unless a paused database must be woken.
+FULLSTACK_PROJECT_REF=
+FULLSTACK_RESTORE_API_URL=

@@ -14,6 +14,7 @@ import {
   sortTime,
 } from './model';
 import DayDesk, { OfflineButton, OfflineLanding } from './DayDesk';
+import { Authenticated } from './Account';
 import { cachedLaunch, deskBase, hasLocal } from './offline';
 import './management.css';
 import { MusicProvider, SharedMusic } from './Playlist';
@@ -38,9 +39,11 @@ async function loadEvents() {
   return result;
 }
 export default function App() {
-  if (teamKey || dayKey) return <DayDesk />;
-  if ((!navigator.onLine || cachedLaunch) && !linkKey && !musicAccess) return <OfflineLanding />;
-  return musicAccess ? <SharedMusic /> : <Workspace />;
+  if (teamKey) return <DayDesk />;
+  if (musicAccess) return <SharedMusic />;
+  if (linkKey) return <Workspace />;
+  if (!navigator.onLine || cachedLaunch) return dayKey ? <DayDesk /> : <OfflineLanding />;
+  return <Authenticated>{dayKey ? <DayDesk /> : <Workspace />}</Authenticated>;
 }
 function Workspace() {
   const [offline, setOffline] = useState(!navigator.onLine);

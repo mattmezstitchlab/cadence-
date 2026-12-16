@@ -1,6 +1,7 @@
 import supabase from './db-client.js';
 import { applyApiHeaders } from '../server/http.js';
-import { sha, uid, idOK, apiError } from '../server/operations.js';
+import { idOK, apiError } from '../server/operations.js';
+import { account } from '../server/identity.js';
 import { room, saveRoom } from '../server/room.js';
 
 export default async function handler(req, res) {
@@ -8,15 +9,15 @@ export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   res.setHeader('Cache-Control', 'no-store');
   try {
-    const token = req.headers.authorization?.replace(/^Bearer /, '');
-    if (!uid(token)) return res.status(401).json({ error: 'Accès non autorisé.' });
+    const user = await account(req);
     const eventId = req.method === 'GET' ? req.query.eventId : req.body?.eventId;
     if (!idOK(eventId)) return res.status(400).json({ error: 'Événement invalide.' });
     const owner = await supabase
       .from('events')
       .select('id')
       .eq('id', eventId)
-      .eq('workspace', sha(token))
+      .eq('workspace', user.id)
+      .eq('owner_id', user.id)
       .maybeSingle();
     if (owner.error) throw owner.error;
     if (!owner.data) return res.status(404).json({ error: 'Événement introuvable.' });

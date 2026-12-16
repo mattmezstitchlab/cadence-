@@ -1,6 +1,9 @@
 import supabase from './db-client.js';
 import { applyApiHeaders } from '../server/http.js';
 import { createHash, randomUUID } from 'node:crypto';
+import { account } from '../server/identity.js';
+import { musicOpen, musicPatch } from '../server/links.js';
+import { charge } from '../server/quota.js';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const uuid = (s) => typeof s === 'string' && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(s);
@@ -31,13 +34,13 @@ async function getPlaylist(column, key) {
   return data;
 }
 
-async function initialize(eventId, token) {
+async function initialize(eventId, userId) {
   // Only the browser's own copy of a demo event inherits its sample songs. Never copy sharing keys.
   let songs = [];
   if (eventId.length === 64) {
     const { data, error } = await supabase.from('events').select('id').eq('workspace', 'example');
     if (error) throw error;
-    const source = data.find((e) => hash(token + ':' + e.id) === eventId);
+    const source = data.find((e) => hash(userId + ':' + e.id) === eventId);
     if (source) songs = (await getPlaylist('event_id', source.id))?.songs || [];
   }
   const { data, error } = await supabase
@@ -57,28 +60,31 @@ export default async function handler(req, res) {
     const { invite, dj } = req.query;
     const shared = invite !== undefined || dj !== undefined;
     const body = req.body || {};
-    const token = req.headers.authorization?.replace(/^Bearer /, '');
     let eventId = req.method === 'GET' ? req.query.eventId : body.eventId;
     let playlist;
     let query = supabase.from('events').select('id,title,date,moments');
+    let userId = '';
     if (shared) {
       if ((invite !== undefined && dj !== undefined) || !uuid(invite ?? dj))
         return res.status(400).json({ error: 'Lien musical invalide.' });
       if (req.method !== 'GET' && !(invite && req.method === 'POST'))
         return res.status(403).json({ error: 'Cette action est réservée aux organisateurs.' });
+      await charge(req, invite ? 'invite' : 'dj', invite || dj);
       playlist = await getPlaylist(invite ? 'guest_key' : 'dj_key', invite || dj);
-      if (!playlist) return res.status(404).json({ error: 'Ce lien musical a été désactivé.' });
+      if (!playlist || !musicOpen(playlist, invite ? 'guest' : 'dj'))
+        return res.status(404).json({ error: 'Ce lien musical a été désactivé.' });
       eventId = playlist.event_id;
     } else {
-      if (!uuid(token)) return res.status(401).json({ error: 'Accès non autorisé.' });
+      const user = await account(req);
+      userId = user.id;
       if (typeof eventId !== 'string' || !/^[a-f0-9-]{36,64}$/i.test(eventId))
         return res.status(400).json({ error: 'Événement invalide.' });
-      query = query.eq('workspace', hash(token));
+      query = query.eq('workspace', user.id).eq('owner_id', user.id);
     }
     const { data: event, error } = await query.eq('id', eventId).maybeSingle();
     if (error) throw error;
     if (!event) return res.status(404).json({ error: 'Événement introuvable.' });
-    if (!shared) playlist = (await getPlaylist('event_id', eventId)) || (await initialize(eventId, token));
+    if (!shared) playlist = (await getPlaylist('event_id', eventId)) || (await initialize(eventId, userId));
     const hasMoment = (id) => event.moments.some((m) => m.id === id);
     if (req.method === 'GET') {
       if (!shared)
@@ -94,7 +100,7 @@ export default async function handler(req, res) {
     // Compare-and-swap on the playlist, independent of planning edits and concurrent suggestions.
     for (let attempt = 0; attempt < 4; attempt++) {
       if (attempt) playlist = await getPlaylist('event_id', eventId);
-      if (!playlist || (invite && playlist.guest_key !== invite))
+      if (!playlist || (invite && (playlist.guest_key !== invite || !musicOpen(playlist, 'guest'))))
         return res.status(404).json({ error: 'Ce lien musical a été désactivé.' });
       const songs = [...playlist.songs];
       const changes = { revision: playlist.revision + 1 };
@@ -103,8 +109,7 @@ export default async function handler(req, res) {
       if (req.method === 'PUT' && body.action === 'share') {
         if (!['guest', 'dj'].includes(body.audience) || typeof body.enable !== 'boolean')
           return res.status(400).json({ error: 'Type de partage invalide.' });
-        const column = body.audience === 'guest' ? 'guest_key' : 'dj_key';
-        changes[column] = body.enable ? playlist[column] || randomUUID() : null;
+        Object.assign(changes, musicPatch(playlist, body.audience, body.enable));
       } else {
         if (req.method !== 'POST' && !current)
           return res.status(404).json({ error: 'Ce titre ne figure plus dans la liste.' });

@@ -1,5 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
 import supabase from '../api/db-client.js';
+import { account } from './identity.js';
+import { accessLive } from './links.js';
+import { charge } from './quota.js';
 
 export const idOK = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(s);
 export const text = (s, max = 240) => typeof s === 'string' && s.length <= max;
@@ -379,15 +382,16 @@ export async function authorize(req, eventId, ownerOnly = false) {
   let q = supabase.from('events').select('*');
   if (key !== undefined) {
     requireThat(!ownerOnly && uid(key), 'Accès refusé.', 403);
+    await charge(req, 'equipe', key);
     const access = await supabase.from('event_access').select('*').eq('id', key).maybeSingle();
     if (access.error) throw access.error;
-    requireThat(access.data, 'Accès révoqué. Contactez les organisateurs.', 403);
+    requireThat(access.data && accessLive(access.data), 'Accès révoqué. Contactez les organisateurs.', 403);
     role = access.data;
     eventId = role.event_id;
   } else {
-    const token = req.headers.authorization?.replace(/^Bearer /, '');
-    requireThat(uid(token) && idOK(eventId), 'Accès non autorisé.', 401);
-    q = q.eq('workspace', sha(token));
+    const user = await account(req);
+    requireThat(idOK(eventId), 'Accès non autorisé.', 401);
+    q = q.eq('workspace', user.id).eq('owner_id', user.id);
   }
   const { data, error } = await q.eq('id', eventId).maybeSingle();
   if (error) throw error;

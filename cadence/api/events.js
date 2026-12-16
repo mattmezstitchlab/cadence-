@@ -2,6 +2,9 @@ import supabase from './db-client.js';
 import { applyApiHeaders } from '../server/http.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { apiError, hydrate, prepareUpdate, unpack } from '../server/operations.js';
+import { account } from '../server/identity.js';
+import { shareOpen, sharePatch } from '../server/links.js';
+import { charge } from '../server/quota.js';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -98,7 +101,7 @@ function parse(input) {
   };
 }
 function visible(row) {
-  const { workspace, ...event } = row;
+  const { workspace, owner_id, ...event } = row;
   return event;
 }
 function publicPlan(row) {
@@ -169,15 +172,29 @@ export default async function handler(req, res) {
       const link = req.query.partage;
       if (typeof link !== 'string' || !uuid.test(link))
         return res.status(400).json({ error: 'Lien non valide.' });
+      await charge(req, 'partage', link);
       const { data, error } = await supabase.from('events').select('*').eq('share_key', link).maybeSingle();
       if (error) throw error;
-      if (!data) return res.status(404).json({ error: 'Ce lien de partage a expiré ou a été désactivé.' });
+      if (!data || !shareOpen(data))
+        return res.status(404).json({ error: 'Ce lien de partage a expiré ou a été désactivé.' });
       return res.status(200).json([publicPlan(unpack(data))]);
     }
-    // Anonymous workspaces are protected by a random per-browser capability, never stored in clear text.
-    const token = req.headers.authorization?.replace(/^Bearer /, '');
-    if (!token || !uuid.test(token)) return res.status(401).json({ error: 'Accès à cet espace impossible.' });
-    const workspace = hash(token);
+    if (req.method === 'POST' && req.query.claim === '1') {
+      const user = await account(req);
+      const legacy = req.headers['x-cadence-legacy'];
+      if (typeof legacy !== 'string' || !uuid.test(legacy))
+        return res.status(400).json({ error: 'Ancien espace introuvable.' });
+      const moved = await supabase
+        .from('events')
+        .update({ workspace: user.id, owner_id: user.id })
+        .eq('workspace', hash(legacy))
+        .is('owner_id', null)
+        .select('id');
+      if (moved.error) throw moved.error;
+      return res.status(200).json({ claimed: moved.data.length });
+    }
+    const user = await account(req);
+    const workspace = user.id;
     if (req.method === 'GET') {
       const initial = req.query.init === '1';
       const { data, error } = await supabase
@@ -186,11 +203,11 @@ export default async function handler(req, res) {
         .in('workspace', initial ? [workspace, 'example'] : [workspace])
         .order('created_at', { ascending: true });
       if (error) throw error;
-      let own = data.filter((e) => e.workspace === workspace);
+      let own = data.filter((e) => e.workspace === workspace && e.owner_id === user.id);
       if (initial && !own.length) {
         const examples = data
           .filter((e) => e.workspace === 'example')
-          .map((e) => ({ ...parse(e), workspace, id: hash(token + ':' + e.id), revision: 1 }));
+          .map((e) => ({ ...parse(e), workspace, owner_id: user.id, id: hash(user.id + ':' + e.id), revision: 1 }));
         if (examples.length) {
           const seeded = await supabase
             .from('events')
@@ -201,7 +218,7 @@ export default async function handler(req, res) {
           // Only new copies of a sample event inherit its sample guest list.
           if (own.length) {
             const sources = data.filter(
-              (e) => e.workspace === 'example' && own.some((copy) => copy.id === hash(token + ':' + e.id)),
+              (e) => e.workspace === 'example' && own.some((copy) => copy.id === hash(user.id + ':' + e.id)),
             );
             const guests = await supabase
               .from('event_seating')
@@ -213,7 +230,7 @@ export default async function handler(req, res) {
             if (guests.error) throw guests.error;
             if (guests.data.length) {
               const copies = guests.data.map((g) => ({
-                event_id: hash(token + ':' + g.event_id),
+                event_id: hash(user.id + ':' + g.event_id),
                 people: g.people.map((p) => ({ ...p, id: randomUUID() })),
                 tables: g.tables,
                 journal: [],
@@ -238,7 +255,7 @@ export default async function handler(req, res) {
       if (!plan) return res.status(400).json({ error: 'Vérifiez les informations de votre événement.' });
       const { data, error } = await supabase
         .from('events')
-        .insert({ ...plan, id: randomUUID(), workspace, revision: 1 })
+        .insert({ ...plan, id: randomUUID(), workspace, owner_id: user.id, revision: 1 })
         .select('*')
         .single();
       if (error) throw error;
@@ -250,23 +267,25 @@ export default async function handler(req, res) {
       const plan = parse(body.event);
       if (!plan)
         return res.status(400).json({ error: 'Vérifiez les champs, les horaires et les montants saisis.' });
-      if (typeof body.share === 'boolean') plan.share_key = body.share ? randomUUID() : null;
       const previous = await supabase
         .from('events')
         .select('*')
         .eq('workspace', workspace)
+        .eq('owner_id', user.id)
         .eq('id', body.id)
         .eq('revision', body.revision)
         .maybeSingle();
       if (previous.error) throw previous.error;
       if (!previous.data) return res.status(409).json({ error: changed });
+      if (typeof body.share === 'boolean') Object.assign(plan, sharePatch(previous.data, body.share));
       const updated = await prepareUpdate(previous.data, plan, body.event.book);
       // The revision check makes multi-moment changes atomic and prevents lost updates.
       const { data, error } = await supabase
         .from('events')
-        .update({ ...updated, revision: body.revision + 1 })
+        .update({ ...updated, owner_id: user.id, revision: body.revision + 1 })
         .eq('id', body.id)
         .eq('workspace', workspace)
+        .eq('owner_id', user.id)
         .eq('revision', body.revision)
         .select('*')
         .maybeSingle();
@@ -280,6 +299,7 @@ export default async function handler(req, res) {
         .delete()
         .eq('id', body.id)
         .eq('workspace', workspace)
+        .eq('owner_id', user.id)
         .eq('revision', body.revision)
         .select('id')
         .maybeSingle();

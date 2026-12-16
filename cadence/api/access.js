@@ -2,6 +2,7 @@ import supabase from './db-client.js';
 import { applyApiHeaders } from '../server/http.js';
 import { randomUUID } from 'node:crypto';
 import { authorize, requireThat, apiError, text, uid } from '../server/operations.js';
+import { expiresIn } from '../server/links.js';
 import { room } from '../server/room.js';
 
 export default async function handler(req, res) {
@@ -50,6 +51,8 @@ export default async function handler(req, res) {
           finance: coordinator && b.finance === true,
           place: coordinator && b.place === true,
           needs: b.role !== 'vendor' && b.needs === true,
+          expires_at: expiresIn(),
+          revoked_at: null,
         })
         .select('*')
         .single();

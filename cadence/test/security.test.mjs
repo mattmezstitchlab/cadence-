@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { applyApiHeaders } from '../server/http.js';
+import { looksLikeJwt, publicAuthConfig } from '../server/identity.js';
+import { accessLive, quotaBucket, shareOpen } from '../server/links.js';
+import { callHandler } from '../server/worker-adapter.js';
+import { apiResponse, routes } from '../worker/index.js';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('organizer tokens are session JWTs, not the old device uuid', () => {
+  assert.equal(looksLikeJwt('6c1d0c3e-1e4a-4f0e-9c1a-6d5e8a1b2c3d'), false);
+  assert.equal(looksLikeJwt('aaa.bbb.ccc'), false);
+  assert.equal(looksLikeJwt(`${'a'.repeat(20)}.${'b'.repeat(20)}.${'c'.repeat(20)}`), true);
+});
+
+test('public auth config never returns the service role', () => {
+  const secret = 'service-role-secret';
+  assert.equal(publicAuthConfig({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: secret, SUPABASE_SERVICE_ROLE_KEY: secret }), null);
+  assert.equal(publicAuthConfig({ NEXT_PUBLIC_SUPABASE_URL: 'http://example.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon' }), null);
+  assert.deepEqual(publicAuthConfig({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co/auth', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'anon-key' }), {
+    url: 'https://example.supabase.co',
+    anonKey: 'anon-key',
+  });
+});
+
+test('a foreign origin is not reflected', async () => {
+  const response = await callHandler((req, res) => {
+    applyApiHeaders(req, res);
+    res.status(200).json({ ok: true });
+  }, new Request('https://cadence.example/api/events', { headers: { origin: 'https://evil.example', host: 'cadence.example' } }));
+  assert.equal(response.headers.get('access-control-allow-origin'), null);
+  assert.equal(response.headers.get('content-type')?.includes('application/json'), true);
+});
+
+test('API routes stay JSON and are not the application shell', async () => {
+  assert.deepEqual(Object.keys(routes).sort(), [
+    '/api/access',
+    '/api/day',
+    '/api/documents',
+    '/api/events',
+    '/api/formats',
+    '/api/guests',
+    '/api/music',
+  ]);
+  const missing = apiResponse(404, 'Introuvable.');
+  assert.equal(missing.status, 404);
+  assert.deepEqual(await missing.json(), { error: 'Introuvable.' });
+  assert.equal(missing.headers.get('content-type')?.includes('text/html'), false);
+});
+
+test('event isolation is bound to the authenticated user', () => {
+  const events = read('../api/events.js');
+  const guests = read('../api/guests.js');
+  const operations = read('../server/operations.js');
+  for (const source of [events, guests, operations]) assert.match(source, /owner_id', user\.id/);
+  assert.doesNotMatch(events, /hash\(token\)/);
+});
+
+test('shared links expire, revoke and stay bounded', () => {
+  const now = Date.parse('2026-12-16T12:00:00Z');
+  assert.equal(shareOpen({ share_key: 'k', share_expires_at: null }, now), false);
+  assert.equal(shareOpen({ share_key: 'k', share_expires_at: '2026-12-17T00:00:00Z' }, now), true);
+  assert.equal(accessLive({ revoked_at: '2026-12-16T00:00:00Z', expires_at: '2026-12-20T00:00:00Z' }, now), false);
+  assert.equal(quotaBucket('partage', 'k', '203.0.113.5').startsWith('partage:k:203.0.113.5'), true);
+});
+
+test('the service worker does not cache API calls', () => {
+  assert.match(read('../public/cadence-worker.js'), /pathname\.startsWith\('\/api\/'\)/);
+});
+
+test('Cloudflare config keeps secrets out of the repository', () => {
+  const wrangler = read('../wrangler.jsonc');
+  assert.match(wrangler, /nodejs_compat/);
+  assert.match(wrangler, /\/api\/\*/);
+  assert.equal(wrangler.includes('SUPABASE_SERVICE_ROLE_KEY'), false);
+  assert.equal(read('../.dev.vars.example').includes('sb_secret_'), false);
+  assert.equal(read('../src/session.ts').includes('SUPABASE_SERVICE_ROLE_KEY'), false);
+});
