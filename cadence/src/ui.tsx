@@ -1,0 +1,744 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode, CSSProperties } from 'react';
+import {
+  Aperture,
+  BadgeCheck,
+  BriefcaseBusiness,
+  Bus,
+  CalendarDays,
+  Camera,
+  CakeSlice,
+  Check,
+  ChevronDown,
+  Church,
+  CircleHelp,
+  Clapperboard,
+  Clock3,
+  CloudCheck,
+  Crown,
+  Flower2,
+  Gift,
+  GlassWater,
+  Heart,
+  Landmark,
+  ListChecks,
+  MapPin,
+  Menu,
+  Mic2,
+  MoreHorizontal,
+  Music2,
+  Palette,
+  PartyPopper,
+  Pencil,
+  Plus,
+  Presentation,
+  Printer,
+  Share2,
+  Sparkles,
+  Tent,
+  Trash2,
+  Truck,
+  UserRoundCheck,
+  UsersRound,
+  Utensils,
+  Wallet,
+  Wine,
+  X,
+  Copy,
+  CalendarPlus,
+  HandHeart,
+  Trophy,
+  Headphones,
+  Lamp,
+  ClipboardList,
+  Coffee,
+  Disc3,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import type { Controls, Format, Plan, Provider, Tab, Track } from './model';
+import { dayDiff, displayDate, downloadSchedule, initials, plural, today } from './model';
+
+export function Logo() {
+  return (
+    <span className="wordmark">
+      <svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <g stroke="currentColor" strokeWidth="2.7">
+          {Array.from({ length: 6 }, (_, i) => (
+            <path key={i} d="M20 20C7 8.2 15 2.1 20 2.1S33 8.2 20 20Z" transform={`rotate(${i * 60} 20 20)`} />
+          ))}
+        </g>
+      </svg>
+      Cadence
+    </span>
+  );
+}
+export function Rings({ size = 20 }: { size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="none"
+      aria-hidden="true"
+    >
+      <circle cx="8.4" cy="14.2" r="6.4" />
+      <circle cx="15.7" cy="14.2" r="6.4" />
+      <path d="M15.7 2.1v2m-4.2-.5 1.1 1.6m7.3-1.6-1.1 1.6" />
+    </svg>
+  );
+}
+const icons: Record<string, LucideIcon> = {
+  sparkles: Sparkles,
+  heart: Heart,
+  camera: Camera,
+  wine: Wine,
+  food: Utensils,
+  music: Music2,
+  truck: Truck,
+  flower: Flower2,
+  guests: UsersRound,
+  gift: Gift,
+  cake: CakeSlice,
+  party: PartyPopper,
+  church: Church,
+  bus: Bus,
+  glass: GlassWater,
+  mic: Mic2,
+  stage: Presentation,
+  art: Palette,
+  tent: Tent,
+  bag: BriefcaseBusiness,
+  planning: CalendarDays,
+  photo: Aperture,
+  video: Clapperboard,
+  trophy: Trophy,
+  sound: Headphones,
+  light: Lamp,
+  coffee: Coffee,
+  task: ClipboardList,
+  award: Crown,
+  monument: Landmark,
+  hand: HandHeart,
+  disc: Disc3,
+  check: BadgeCheck,
+};
+const iconNames: Record<string, string> = {
+  rings: 'Alliances',
+  sparkles: 'Étoiles',
+  heart: 'Cœur',
+  camera: 'Appareil photo',
+  wine: 'Verre à vin',
+  food: 'Couverts',
+  music: 'Note de musique',
+  truck: 'Camion',
+  flower: 'Fleur',
+  guests: 'Invités',
+  gift: 'Cadeau',
+  cake: 'Gâteau',
+  party: 'Confettis',
+  church: 'Église',
+  bus: 'Bus',
+  glass: 'Verre d’eau',
+  mic: 'Micro',
+  stage: 'Présentation',
+  art: 'Palette',
+  tent: 'Tente',
+  bag: 'Mallette',
+  planning: 'Calendrier',
+  photo: 'Objectif',
+  video: 'Clap',
+  trophy: 'Trophée',
+  sound: 'Casque',
+  light: 'Lampe',
+  coffee: 'Café',
+  task: 'Liste',
+  award: 'Couronne',
+  monument: 'Monument',
+  hand: 'Main',
+  disc: 'Disque',
+  check: 'Validation',
+  cheers: 'Coupe de champagne',
+};
+export function SymbolIcon({ name, size = 18 }: { name: string; size?: number }) {
+  if (name === 'rings') return <Rings size={size} />;
+  if (name === 'cheers')
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+        aria-hidden="true"
+      >
+        <g transform="rotate(20 8 12)">
+          <path d="M4 3h6l.4 6a3.4 3.4 0 1 1-6.8 0L4 3Zm-.2 4h6.4M7 12.5v7M4.4 20h5.2" />
+        </g>
+        <g transform="translate(24 0) scale(-1 1) rotate(20 8 12)">
+          <path d="M4 3h6l.4 6a3.4 3.4 0 1 1-6.8 0L4 3Zm-.2 4h6.4M7 12.5v7M4.4 20h5.2" />
+        </g>
+      </svg>
+    );
+  const Icon = icons[name] || Sparkles;
+  return <Icon size={size} strokeWidth={1.85} />;
+}
+const colors: Record<string, string> = {
+  peach: 'Abricot',
+  violet: 'Lavande',
+  blue: 'Bleu',
+  mint: 'Menthe',
+  pink: 'Rose',
+  gold: 'Miel',
+  teal: 'Turquoise',
+  indigo: 'Indigo',
+};
+export function TrackStyle({
+  color,
+  icon,
+  setColor,
+  setIcon,
+}: {
+  color: string;
+  icon: string;
+  setColor: (s: string) => void;
+  setIcon: (s: string) => void;
+}) {
+  return (
+    <>
+      <fieldset>
+        <legend>Couleur</legend>
+        <div className="swatches">
+          {Object.entries(colors).map(([key, label]) => (
+            <button
+              aria-label={label}
+              aria-pressed={key === color}
+              type="button"
+              title={label}
+              key={key}
+              className={'tone-' + key + (key === color ? ' chosen' : '')}
+              onClick={() => setColor(key)}
+            >
+              {key === color && <Check size={17} />}
+            </button>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>Icône</legend>
+        <div className={'icons-select tone-' + color}>
+          {Object.entries(iconNames).map(([k, name]) => (
+            <button
+              key={k}
+              type="button"
+              aria-label={name}
+              title={name}
+              aria-pressed={icon === k}
+              className={icon === k ? 'chosen' : ''}
+              onClick={() => setIcon(k)}
+            >
+              <SymbolIcon name={k} />
+            </button>
+          ))}
+        </div>
+      </fieldset>
+    </>
+  );
+}
+export function TrackIcon({ track }: { track: Track }) {
+  return (
+    <span className={`track-icon tone-${track.color}`}>
+      <SymbolIcon name={track.icon} size={19} />
+    </span>
+  );
+}
+export function Avatar({ person, size = 40 }: { person: Provider; size?: number }) {
+  return (
+    <span className="avatar" style={{ '--size': size + 'px' } as CSSProperties} title={person.name}>
+      {person.avatar ? (
+        <img src={`/images/${person.avatar}.webp`} alt={person.name} draggable={false} />
+      ) : (
+        initials(person.name)
+      )}
+    </span>
+  );
+}
+export function IconButton({
+  label,
+  children,
+  onClick,
+  className = '',
+  disabled = false,
+}: {
+  label: string;
+  children: ReactNode;
+  onClick: () => void;
+  className?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={'icon-btn ' + className}
+      title={label}
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+export function Popover({
+  trigger,
+  label,
+  className = '',
+  panel = '',
+  children,
+  disabled = false,
+}: {
+  trigger: ReactNode;
+  label: string;
+  className?: string;
+  panel?: string;
+  children: (close: () => void) => ReactNode;
+  disabled?: boolean;
+}) {
+  const [shown, setShown] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!shown) return;
+    function hide(e: Event) {
+      if (!ref.current?.contains(e.target as Node)) setShown(false);
+    }
+    function key(e: KeyboardEvent) {
+      if (e.key === 'Escape') setShown(false);
+    }
+    document.addEventListener('pointerdown', hide);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', hide);
+      document.removeEventListener('keydown', key);
+    };
+  }, [shown]);
+  return (
+    <div className="pop-anchor" ref={ref}>
+      <button
+        type="button"
+        className={className}
+        aria-label={label}
+        title={label}
+        aria-expanded={shown}
+        onClick={() => setShown(!shown)}
+        disabled={disabled}
+      >
+        {trigger}
+      </button>
+      {shown && <div className={'popover ' + panel}>{children(() => setShown(false))}</div>}
+    </div>
+  );
+}
+export function Dialog({
+  title,
+  description,
+  children,
+  close,
+  wide = false,
+  badge,
+  error,
+}: {
+  title: string;
+  description?: string;
+  children: ReactNode;
+  close: () => void;
+  wide?: boolean;
+  badge?: ReactNode;
+  error?: string;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const [outside, setOutside] = useState(false);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    const old = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      dialog.close();
+      document.body.style.overflow = old;
+    };
+  }, []);
+  return (
+    <dialog
+      className={'modal' + (wide ? ' wide' : '')}
+      aria-labelledby={titleId}
+      ref={ref}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
+      onPointerDown={(e) => setOutside(e.target === e.currentTarget)}
+      onClick={(e) => {
+        if (outside && e.target === e.currentTarget) close();
+      }}
+    >
+      <div className="dialog-head">
+        <div className="flex min-w-0 items-center gap-3">
+          {badge}
+          <h2 id={titleId}>{title}</h2>
+        </div>
+        <IconButton label="Fermer" onClick={close}>
+          <X size={20} />
+        </IconButton>
+      </div>
+      {description && <p className="dialog-description">{description}</p>}
+      {error && (
+        <div role="alert" className="error-box mx-6">
+          {error}
+        </div>
+      )}
+      {children}
+    </dialog>
+  );
+}
+export function ConfirmDelete({
+  label,
+  remove,
+  disabled,
+}: {
+  label: string;
+  remove: () => void;
+  disabled: boolean;
+}) {
+  const [confirm, setConfirm] = useState(false);
+  return confirm ? (
+    <button
+      type="button"
+      className="btn danger slim"
+      disabled={disabled}
+      onClick={remove}
+      onBlur={() => setConfirm(false)}
+    >
+      Confirmer
+    </button>
+  ) : (
+    <IconButton label={label} disabled={disabled} className="red" onClick={() => setConfirm(true)}>
+      <Trash2 size={18} />
+    </IconButton>
+  );
+}
+export function Empty({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
+  return (
+    <div className="empty-state">
+      {icon || <CalendarDays />}
+      {children}
+    </div>
+  );
+}
+export function Header({
+  plans,
+  active,
+  formats,
+  select,
+  navigate,
+  tab,
+  open,
+  readOnly,
+}: {
+  plans: Plan[];
+  active?: Plan;
+  formats: Format[];
+  select: (id: string) => void;
+  navigate: (tab: Tab) => void;
+  tab: Tab;
+  open: Controls['open'];
+  readOnly: boolean;
+}) {
+  function nav(id: Tab, label: string, Icon: LucideIcon) {
+    return (
+      <button
+        className={tab === id ? 'active' : ''}
+        aria-current={tab === id ? 'page' : undefined}
+        onClick={() => navigate(id)}
+      >
+        <Icon size={18} />
+        {label}
+      </button>
+    );
+  }
+  return (
+    <header className="topbar">
+      <div className="page-limit topbar-inner">
+        <div className="brand-part">
+          <button className="home-link" aria-label="Cadence, planning" onClick={() => navigate('planning')}>
+            <Logo />
+          </button>
+          {!readOnly && (
+            <>
+              <span className="divider" />
+              <Popover
+                label="Mes événements"
+                className="event-trigger inline-action"
+                panel="event-menu"
+                trigger={
+                  <>
+                    <span className="large-trigger">Mes événements</span>
+                    <span className="small-trigger">
+                      <Menu size={20} />
+                    </span>
+                    <ChevronDown className="large-trigger" size={16} />
+                  </>
+                }
+              >
+                {(close) => (
+                  <>
+                    <div className="menu-label">Mes événements</div>
+                    <div className="event-choices">
+                      {plans.map((p) => (
+                        <button
+                          className="event-choice"
+                          key={p.id}
+                          onClick={() => {
+                            select(p.id);
+                            close();
+                          }}
+                        >
+                          <img alt="" src={formats.find((f) => f.id === p.format_id)?.cover} />
+                          <span className="min-w-0 flex-1">
+                            <strong className="block truncate">{p.title}</strong>
+                            <small>{displayDate(p.date, 'short')}</small>
+                          </span>
+                          {active?.id === p.id && <Check size={17} className="accent" />}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="menu-line" />
+                    <button
+                      className="menu-item accent"
+                      onClick={() => {
+                        open({ kind: 'event', action: 'create' });
+                        close();
+                      }}
+                    >
+                      <Plus />
+                      Nouvel événement
+                    </button>
+                  </>
+                )}
+              </Popover>
+            </>
+          )}
+        </div>
+        {active && !readOnly && (
+          <nav className="nav-tabs" aria-label="Sections">
+            {nav('planning', 'Planning', CalendarDays)}
+            {nav('prestataires', 'Prestataires', UsersRound)}
+            {nav('invites', 'Invités', UserRoundCheck)}
+            {nav('budget', 'Budget', Wallet)}
+            {nav('taches', 'Tâches', ListChecks)}
+          </nav>
+        )}
+        <div className="header-actions">
+          {!readOnly && (
+            <IconButton label="Guide de la grille" className="help-button" onClick={() => open({ kind: 'help' })}>
+              <CircleHelp size={20} />
+            </IconButton>
+          )}
+          {active && !readOnly && active.providers.length > 0 && (
+            <>
+              <span className="divider" />
+              <button
+                className="portrait-group"
+                onClick={() => navigate('prestataires')}
+                title="Voir les prestataires"
+                aria-label="Voir les prestataires"
+              >
+                {active.providers.slice(0, 3).map((p) => (
+                  <Avatar key={p.id} person={p} size={48} />
+                ))}
+                {active.providers.length > 3 && (
+                  <span className="avatar rest-count">+{active.providers.length - 3}</span>
+                )}
+              </button>
+            </>
+          )}
+          {active && !readOnly && (
+            <button className="btn share-btn" aria-label="Partager" onClick={() => open({ kind: 'share' })}>
+              <Share2 size={16} />
+              <span>Partager</span>
+            </button>
+          )}
+          {readOnly && (
+            <>
+              <span className="muted text-sm hidden sm:block">Planning partagé · Lecture seule</span>
+              <button className="btn" onClick={() => window.print()}>
+                <Printer size={17} />
+                Imprimer
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+export function Banner({
+  plan,
+  format,
+  open,
+  readOnly,
+  offline,
+}: Pick<Controls, 'plan' | 'open' | 'readOnly'> & { format: Format; offline?: ReactNode }) {
+  const left = dayDiff(today(), plan.date);
+  return (
+    <section className={'banner cover-' + format.id} aria-labelledby="event-title">
+      <img className="cover-img" alt="" src={format.cover} fetchPriority="high" />
+      <div className="banner-copy">
+        <div className="banner-eyebrow">
+          <SymbolIcon name={format.icon} size={19} />
+          <span>{format.name}</span>
+          {left >= 0 && (
+            <>
+              <i />
+              {left ? `J-${left}` : 'Jour J'}
+            </>
+          )}
+        </div>
+        <h1 id="event-title" className={plan.title.length > 25 ? 'long' : ''} title={plan.title}>
+          {plan.title}
+        </h1>
+        <div className="event-meta">
+          <span>
+            <CalendarDays />
+            {displayDate(plan.date)}
+          </span>
+          {plan.venue && (
+            <>
+              <i />
+              <span title={plan.venue}>
+                <MapPin />
+                <b>{plan.venue}</b>
+              </span>
+            </>
+          )}
+          <i />
+          <span>
+            <UsersRound />
+            {plural(plan.guests, 'invité')}
+          </span>
+        </div>
+      </div>
+      {!readOnly && (
+        <div className="banner-actions">
+          {offline}
+          <Popover
+            label="Options de l’événement"
+            className="icon-btn glass"
+            panel="right event-options"
+            trigger={<MoreHorizontal size={21} />}
+          >
+            {(close) => (
+              <>
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    close();
+                    open({ kind: 'event', action: 'edit' });
+                  }}
+                >
+                  <Pencil />
+                  Modifier l’événement
+                </button>
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    close();
+                    open({ kind: 'event', action: 'duplicate' });
+                  }}
+                >
+                  <Copy />
+                  Dupliquer l’événement
+                </button>
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    close();
+                    open({ kind: 'site' });
+                  }}
+                >
+                  <MapPin />
+                  Accès et contacts du jour J
+                </button>
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    close();
+                    open({ kind: 'access' });
+                  }}
+                >
+                  <UsersRound />
+                  Accès de l’équipe
+                </button>
+                <div className="menu-line" />
+                <button
+                  className="menu-item"
+                  onClick={() => {
+                    close();
+                    window.print();
+                  }}
+                >
+                  <Printer />
+                  Imprimer / PDF
+                </button>
+                <button
+                  className="menu-item"
+                  disabled={!plan.moments.length}
+                  onClick={() => {
+                    downloadSchedule(plan);
+                    close();
+                  }}
+                >
+                  <CalendarPlus />
+                  Exporter l’agenda (.ics)
+                </button>
+                <div className="menu-line" />
+                <button
+                  className="menu-item red"
+                  onClick={() => {
+                    close();
+                    open({ kind: 'delete' });
+                  }}
+                >
+                  <Trash2 />
+                  Supprimer l’événement
+                </button>
+              </>
+            )}
+          </Popover>
+        </div>
+      )}
+    </section>
+  );
+}
+export function SavedState({ saving }: { saving: boolean }) {
+  return (
+    <span className="saved-state">
+      <CloudCheck size={16} />
+      {saving ? 'Enregistrement…' : 'Enregistré'}
+    </span>
+  );
+}
+export function MiniTime({ text }: { text: string }) {
+  return (
+    <span className="mini-time">
+      <Clock3 size={14} />
+      {text}
+    </span>
+  );
+}

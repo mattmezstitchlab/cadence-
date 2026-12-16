@@ -1,0 +1,365 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { CalendarPlus, Check, CircleAlert, LoaderCircle, Plus, RotateCcw, X } from 'lucide-react';
+import type { Commit, Format, Modal, Plan, Tab } from './model';
+import {
+  dayKey,
+  teamKey,
+  errText,
+  getLocal,
+  linkKey,
+  musicAccess,
+  request,
+  RequestError,
+  setLocal,
+  sortTime,
+} from './model';
+import DayDesk, { OfflineButton, OfflineLanding } from './DayDesk';
+import { cachedLaunch, deskBase, hasLocal } from './offline';
+import './management.css';
+import { MusicProvider, SharedMusic } from './Playlist';
+import { Banner, Header, Logo } from './ui';
+import Editors from './Editors';
+import Guests from './Guests';
+import Planner from './Planner';
+import { Printable, Providers, Tasks } from './Views';
+import { Budget } from './Budget';
+
+function currentTab(): Tab {
+  if (linkKey) return 'planning';
+  const key = location.hash.replace(/^#\/?/, '');
+  return key === 'budget' || key === 'taches' || key === 'prestataires' || key === 'invites' ? key : 'planning';
+}
+async function loadEvents() {
+  const path = linkKey
+    ? `events?partage=${encodeURIComponent(linkKey)}`
+    : 'events' + (getLocal('initialise') ? '' : '?init=1');
+  const result = await request<Plan[]>(path);
+  if (!linkKey) setLocal('initialise', 'oui');
+  return result;
+}
+export default function App() {
+  if (teamKey || dayKey) return <DayDesk />;
+  if ((!navigator.onLine || cachedLaunch) && !linkKey && !musicAccess) return <OfflineLanding />;
+  return musicAccess ? <SharedMusic /> : <Workspace />;
+}
+function Workspace() {
+  const [offline, setOffline] = useState(!navigator.onLine);
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [formats, setFormats] = useState<Format[]>([]);
+  const [activeId, setActiveId] = useState(getLocal('actif') || '');
+  const [tab, setTab] = useState<Tab>(currentTab);
+  const [modal, setModal] = useState<Modal | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+  const [problem, setProblem] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [mutationError, setMutationError] = useState('');
+  const [toast, setToast] = useState('');
+  const [day, setDay] = useState(0);
+  const [focusId, setFocusId] = useState('');
+  const [providerFilter, setProviderFilter] = useState('');
+  const [past, setPast] = useState<Plan[]>([]);
+  const [future, setFuture] = useState<Plan[]>([]);
+  const lock = useRef(false);
+  const plan = plans.find((p) => p.id === activeId) || plans[0];
+  const format = formats.find((f) => f.id === plan?.format_id) || formats[0];
+  const readOnly = !!linkKey;
+  const currentId = plan?.id;
+  const fetchEvents = useCallback(async () => setPlans(await loadEvents()), []);
+  function retry() {
+    setLoading(true);
+    setProblem('');
+    setAttempt((n) => n + 1);
+  }
+  useEffect(() => {
+    let active = true;
+    Promise.all([request<Format[]>('formats'), loadEvents()])
+      .then(([types, events]) => {
+        if (!active) return;
+        if (!types.length) throw new Error();
+        setFormats(types);
+        setPlans(events);
+      })
+      .catch((e) => {
+        if (active) setProblem(errText(e));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [attempt]);
+  useEffect(() => {
+    const change = () => setTab(currentTab());
+    window.addEventListener('hashchange', change);
+    return () => window.removeEventListener('hashchange', change);
+  }, []);
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(''), 2600);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+  useEffect(() => {
+    if (!readOnly || !currentId) return;
+    const interval = window.setInterval(() => {
+      if (!document.hidden)
+        void fetchEvents().catch((e) => {
+          if (e instanceof RequestError && e.status === 404) setProblem(e.message);
+          else setMutationError(errText(e));
+        });
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, [readOnly, currentId, fetchEvents]);
+  function navigate(to: Tab) {
+    if (tab !== to) {
+      location.hash = '/' + to;
+      setTab(to);
+    }
+    setProviderFilter('');
+    setFocusId('');
+  }
+  function select(id: string) {
+    if (lock.current) return;
+    setActiveId(id);
+    setLocal('actif', id);
+    navigate('planning');
+    setDay(0);
+    setPast([]);
+    setFuture([]);
+    setMutationError('');
+    window.scrollTo(0, 0);
+  }
+  function open(value: Modal) {
+    setMutationError('');
+    setModal(value);
+  }
+  function close() {
+    if (!lock.current) {
+      setMutationError('');
+      setModal(null);
+    }
+  }
+  async function mutate(method: 'POST' | 'PUT' | 'DELETE', body: object, optimistic?: Plan) {
+    if (lock.current || readOnly) return null;
+    if (!navigator.onLine) {
+      setMutationError('Utilisez le pack du jour J pour travailler sans réseau.');
+      return null;
+    }
+    lock.current = true;
+    setSaving(true);
+    setMutationError('');
+    setToast('');
+    if (optimistic) setPlans((items) => items.map((p) => (p.id === optimistic.id ? optimistic : p)));
+    try {
+      const result = await request<Plan>('events', method, body);
+      try {
+        await fetchEvents();
+      } catch {
+        setPlans((items) =>
+          method === 'DELETE'
+            ? items.filter((p) => p.id !== plan.id)
+            : method === 'POST'
+              ? [...items, result]
+              : items.map((p) => (p.id === result.id ? result : p)),
+        );
+        setMutationError('Modifications enregistrées. Actualisation du planning indisponible.');
+      }
+      return result;
+    } catch (e) {
+      setPlans(plans);
+      setMutationError(errText(e));
+      if (e instanceof RequestError && e.status === 409) {
+        setPast([]);
+        setFuture([]);
+        await fetchEvents().catch(() => setProblem('Rechargez la page pour synchroniser le planning.'));
+      }
+      return null;
+    } finally {
+      setSaving(false);
+      lock.current = false;
+    }
+  }
+  const commit: Commit = async (next, message, mode = 'normal', share) => {
+    const value = { ...next, share_key: plan.share_key, revision: plan.revision };
+    const result = await mutate('PUT', { event: value, id: plan.id, revision: plan.revision, share }, value);
+    if (!result) return false;
+    if (mode === 'normal') {
+      setPast((p) => [...p.slice(-24), plan]);
+      setFuture([]);
+    }
+    if (mode === 'undo') {
+      setPast((p) => p.slice(0, -1));
+      setFuture((f) => [...f, plan]);
+    }
+    if (mode === 'redo') {
+      setFuture((f) => f.slice(0, -1));
+      setPast((p) => [...p, plan]);
+    }
+    if (providerFilter && !value.providers.some((p) => p.id === providerFilter)) setProviderFilter('');
+    if (mode !== 'share') setToast(message);
+    return true;
+  };
+  function history(redo: boolean) {
+    const before = (redo ? future : past).at(-1);
+    if (before && before.id === plan.id)
+      void commit(before, redo ? 'Modification rétablie' : 'Modification annulée', redo ? 'redo' : 'undo');
+  }
+  async function create(event: Plan) {
+    const result = await mutate('POST', { event });
+    if (result) {
+      select(result.id);
+      setToast('Événement créé');
+    }
+    return !!result;
+  }
+  async function remove() {
+    const result = await mutate('DELETE', { id: plan.id, revision: plan.revision });
+    if (result) {
+      select(plans.find((p) => p.id !== plan.id)?.id || '');
+      setToast('Événement supprimé');
+    }
+    return !!result;
+  }
+  if (offline && !linkKey) return <OfflineLanding />;
+  if (loading || problem)
+    return (
+      <main className="app-state">
+        <Logo />
+        {loading ? (
+          <>
+            <LoaderCircle className="spin accent" size={25} />
+            <p>Chargement du planning…</p>
+          </>
+        ) : (
+          <>
+            <p role="alert">{problem}</p>
+            {!readOnly && hasLocal() && (
+              <a href={deskBase()} className="btn primary">
+                Ouvrir le pack hors-ligne
+              </a>
+            )}
+            <button className="btn" onClick={retry}>
+              <RotateCcw size={16} />
+              Réessayer
+            </button>
+            {readOnly && (
+              <a className="accent" href="/">
+                Ouvrir mon espace
+              </a>
+            )}
+          </>
+        )}
+      </main>
+    );
+  const control = { plan, readOnly, open, saving, commit };
+  return (
+    <MusicProvider key={currentId} plan={readOnly ? undefined : plan}>
+      <div className="app-shell">
+        <Header
+          plans={plans}
+          active={plan}
+          formats={formats}
+          select={select}
+          navigate={navigate}
+          open={open}
+          tab={tab}
+          readOnly={readOnly}
+        />
+        <main className="page-limit workspace">
+          {plan && format ? (
+            <>
+              <Banner
+                plan={plan}
+                format={format}
+                open={open}
+                readOnly={readOnly}
+                offline={!readOnly && <OfflineButton plan={plan} />}
+              />
+              {tab === 'planning' && (
+                <Planner
+                  key={plan.id}
+                  {...control}
+                  day={day}
+                  setDay={(n) => {
+                    setDay(n);
+                    setFocusId('');
+                  }}
+                  focusId={focusId}
+                  history={history}
+                  canUndo={!!past.length}
+                  canRedo={!!future.length}
+                  providerFilter={providerFilter}
+                  setProviderFilter={setProviderFilter}
+                  blocked={!!modal}
+                />
+              )}
+              {tab === 'prestataires' && (
+                <Providers
+                  {...control}
+                  showSchedule={(id) => {
+                    navigate('planning');
+                    setProviderFilter(id);
+                    setDay(plan.moments.filter((m) => m.provider === id).sort(sortTime)[0]?.day || 0);
+                  }}
+                />
+              )}
+              {tab === 'invites' && !readOnly && <Guests key={plan.id} plan={plan} />}
+              {tab === 'budget' && !readOnly && <Budget {...control} />}
+              {tab === 'taches' && <Tasks {...control} />}
+            </>
+          ) : (
+            <section className="app-state no-events">
+              <CalendarPlus className="accent" size={38} />
+              <h1>Créez votre événement</h1>
+              <button className="btn primary" onClick={() => open({ kind: 'event', action: 'create' })}>
+                <Plus size={18} />
+                Nouvel événement
+              </button>
+            </section>
+          )}
+        </main>
+        {modal && (plan || modal.kind === 'help' || (modal.kind === 'event' && modal.action === 'create')) && (
+          <Editors
+            {...control}
+            formats={formats}
+            modal={modal}
+            close={close}
+            create={create}
+            remove={remove}
+            error={mutationError}
+            onMoment={(m) => {
+              setDay(m.day);
+              setFocusId(m.id);
+            }}
+          />
+        )}
+        {!modal && (toast || mutationError) && (
+          <div className={'toast' + (mutationError ? ' failure' : '')} role="status">
+            {mutationError ? <CircleAlert size={17} /> : <Check size={17} />}
+            {mutationError || toast}
+            <button
+              aria-label="Masquer"
+              onClick={() => {
+                setToast('');
+                setMutationError('');
+              }}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        )}
+      </div>
+      {plan && <Printable plan={plan} />}
+    </MusicProvider>
+  );
+}

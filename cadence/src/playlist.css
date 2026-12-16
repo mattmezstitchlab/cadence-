@@ -1,0 +1,244 @@
+.music-tabs,
+.music-tools,
+.music-link,
+.song-row,
+.song-controls,
+.music-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.music-tabs {
+  padding: 0 25px;
+  border-bottom: 1px solid var(--border);
+  gap: 24px;
+  position: sticky;
+  top: 76px;
+  background: white;
+  z-index: 1;
+}
+.music-tabs button {
+  padding: 9px 0 13px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--muted);
+  border-bottom: 2px solid transparent;
+}
+.music-tabs button[aria-pressed='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+.music-tabs b {
+  font-size: 11px;
+  background: var(--hover);
+  padding: 2px 6px;
+  border-radius: 10px;
+  margin-left: 5px;
+}
+.music-tools,
+.music-error {
+  padding: 15px 24px;
+}
+.music-error {
+  color: #ad293e;
+  justify-content: space-between;
+}
+.music-tools select {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+}
+.music-list section h3 {
+  background: var(--soft);
+  padding: 11px 24px;
+  font-size: 13px;
+  letter-spacing: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  overflow-wrap: anywhere;
+  font-weight: 620;
+}
+.music-list h3 span {
+  font-weight: 500;
+  color: var(--muted);
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.song-row {
+  margin: 0 24px;
+  padding: 13px 0;
+  gap: 13px;
+}
+.song-row + .song-row {
+  border-top: 1px solid var(--border);
+}
+.song-number {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.song-meta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+.song-meta strong {
+  font-weight: 620;
+}
+.song-meta span,
+.song-meta small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.song-meta small {
+  font-size: 12px;
+}
+.song-meta a {
+  font-size: 12px;
+  text-decoration: underline;
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+}
+.song-meta a svg {
+  display: inline;
+}
+.song-controls {
+  margin-left: auto;
+  gap: 1px;
+}
+.song-controls .icon-btn {
+  width: 30px;
+}
+.song-controls .btn {
+  height: 31px;
+  padding: 0 10px;
+  font-size: 12px;
+  gap: 4px;
+}
+.accept-song {
+  background: #e4f9f1;
+  color: #126445;
+  border-color: #c7eee2;
+  box-shadow: none;
+}
+.music-footer {
+  justify-content: space-between;
+  gap: 4px;
+}
+.music-footer .btn {
+  padding-inline: 12px;
+}
+.music-links {
+  padding: 2px 24px 24px;
+}
+.music-link {
+  align-items: stretch;
+  flex-direction: column;
+  padding: 20px 0 0;
+  font-size: 13px;
+}
+.music-link + .music-link {
+  border-top: 1px solid var(--border);
+  margin-top: 20px;
+}
+.music-link strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+.music-link .btn {
+  align-self: flex-start;
+  font-size: 13px;
+}
+.shared-music {
+  width: min(100% - 36px, 640px);
+  margin: 0 auto;
+  padding: clamp(25px, 6vh, 65px) 0;
+}
+.shared-music .wordmark {
+  font-size: 23px;
+}
+.shared-music .wordmark svg {
+  width: 31px;
+}
+.music-heading {
+  margin: 35px 0 23px;
+  overflow-wrap: anywhere;
+}
+.music-heading span {
+  color: var(--muted);
+}
+.music-heading h1 {
+  font-size: clamp(27px, 4vw, 36px);
+  font-weight: 660;
+  letter-spacing: -0.04em;
+  margin-top: 6px;
+}
+.shared-music .panel > .form-note {
+  padding: 23px 26px 16px;
+}
+.shared-music .song-form .dialog-actions {
+  position: static;
+}
+.shared-music .song-form button {
+  width: 100%;
+}
+.shared-music .empty-state strong {
+  color: var(--ink);
+  font-size: 18px;
+}
+@media (max-width: 540px) {
+  .music-tools,
+  .music-tabs,
+  .music-links {
+    padding-inline: 16px;
+  }
+  .music-tabs {
+    gap: 10px;
+    justify-content: space-between;
+    top: 67px;
+  }
+  .music-tabs button {
+    font-size: 12.5px;
+  }
+  .music-tabs b {
+    margin-left: 3px;
+    padding-inline: 4px;
+  }
+  .song-row {
+    margin-inline: 15px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .song-number {
+    display: none;
+  }
+  .song-meta {
+    min-width: 100px;
+  }
+  .music-list section h3 {
+    padding: 11px 15px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .song-controls .icon-btn {
+    width: 27px;
+  }
+  .music-footer .btn {
+    font-size: 12px;
+    padding-inline: 7px;
+    gap: 4px;
+  }
+  .shared-music .panel > .form-note {
+    padding: 20px 19px 14px;
+  }
+  .shared-music .form-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shared-music .dialog-actions {
+    padding: 16px;
+  }
+}
