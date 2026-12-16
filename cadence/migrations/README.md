@@ -1,10 +1,12 @@
 # Migrations et accès à préparer
 
-Appliquer, dans l’ordre, sur un projet Supabase **neuf et réservé à Cadence** :
+Déjà appliquées sur le projet neuf. Ne pas les relancer :
 
 1. [`0001_schema.sql`](0001_schema.sql)
 2. [`0002_auth_rls.sql`](0002_auth_rls.sql)
 3. [`0003_quotas.sql`](0003_quotas.sql)
+
+Seul script encore en attente, et seulement si `expense_defaults` est vide : [`0004_expense_defaults_v1.sql`](0004_expense_defaults_v1.sql).
 
 L’API utilise la clé service, qui ignore le RLS. Cette clé reste un secret Cloudflare. Elle ne va ni dans Git, ni dans le navigateur.
 

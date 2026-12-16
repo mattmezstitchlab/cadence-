@@ -74,6 +74,9 @@ test('Cloudflare config keeps secrets out of the repository', () => {
   const wrangler = read('../wrangler.jsonc');
   assert.match(wrangler, /nodejs_compat/);
   assert.match(wrangler, /\/api\/\*/);
+  assert.match(wrangler, /"workers_dev": false/);
+  assert.match(wrangler, /"preview_urls": false/);
+  assert.equal(/"d1_|"r2_|"kv_/.test(wrangler), false);
   assert.equal(wrangler.includes('SUPABASE_SERVICE_ROLE_KEY'), false);
   assert.equal(read('../.dev.vars.example').includes('sb_secret_'), false);
   assert.equal(read('../src/session.ts').includes('SUPABASE_SERVICE_ROLE_KEY'), false);
