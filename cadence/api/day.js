@@ -1,4 +1,5 @@
 import supabase from './db-client.js';
+import { applyApiHeaders } from '../server/http.js';
 import {
   authorize,
   apiError,
@@ -147,9 +148,7 @@ async function snapshot(event, r) {
 const conflict = (res, remote, reason = 'Valeur modifiée sur un autre appareil.', locked = false) =>
   res.status(200).json({ conflict: true, remote, reason, locked });
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  applyApiHeaders(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
   res.setHeader('Cache-Control', 'no-store');
   try {

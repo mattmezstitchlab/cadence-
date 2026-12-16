@@ -1,4 +1,5 @@
 import supabase from './db-client.js';
+import { applyApiHeaders } from '../server/http.js';
 import { createHash, randomUUID } from 'node:crypto';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -49,9 +50,7 @@ async function initialize(eventId, token) {
 }
 
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  applyApiHeaders(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
   res.setHeader('Cache-Control', 'no-store');
   try {

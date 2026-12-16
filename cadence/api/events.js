@@ -1,4 +1,5 @@
 import supabase from './db-client.js';
+import { applyApiHeaders } from '../server/http.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { apiError, hydrate, prepareUpdate, unpack } from '../server/operations.js';
 
@@ -137,11 +138,29 @@ function publicPlan(row) {
     })),
   };
 }
+
+async function wipeEventFiles(eventId) {
+  const bucket = supabase.storage.from('cadence-files');
+  for (let round = 0; round < 20; round++) {
+    const listed = await bucket.list(eventId, { limit: 1000 });
+    if (listed.error) throw listed.error;
+    const names = (listed.data || []).map((file) => file.name).filter(Boolean);
+    if (!names.length) return;
+    const removed = await bucket.remove(names.map((name) => `${eventId}/${name}`));
+    if (removed.error) throw removed.error;
+    if (names.length < 1000) return;
+  }
+  throw Object.assign(new Error('Suppression des fichiers incomplète.'), { http: 500 });
+}
+async function removeEventRows(eventId) {
+  for (const table of ['event_access', 'event_playlists', 'event_seating', 'event_guests']) {
+    const deleted = await supabase.from(table).delete().eq('event_id', eventId);
+    if (deleted.error && deleted.error.code !== '42P01') throw deleted.error;
+  }
+}
 const changed = 'Le planning a été modifié dans une autre fenêtre. Il a été actualisé, veuillez réessayer.';
 export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  applyApiHeaders(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
 
   res.setHeader('Cache-Control', 'no-store');
@@ -266,9 +285,8 @@ export default async function handler(req, res) {
         .maybeSingle();
       if (error) throw error;
       if (!data) return res.status(409).json({ error: changed });
-      const bucket = supabase.storage.from('cadence-files');
-      const files = await bucket.list(body.id, { limit: 1000 });
-      if (files.data?.length) await bucket.remove(files.data.map((f) => `${body.id}/${f.name}`));
+      await removeEventRows(body.id);
+      await wipeEventFiles(body.id);
       return res.status(200).json({ ok: true });
     }
     return res.status(405).json({ error: 'Méthode non autorisée.' });

@@ -1,0 +1,1361 @@
+[
+  {
+    "id": "mariage",
+    "name": "Mariage",
+    "icon": "rings",
+    "cover": "/images/mariage.webp",
+    "position": 1,
+    "tracks": [
+      {
+        "id": "prep",
+        "icon": "sparkles",
+        "name": "Préparatifs",
+        "color": "peach"
+      },
+      {
+        "id": "ceremonie",
+        "icon": "heart",
+        "name": "Cérémonies",
+        "color": "violet"
+      },
+      {
+        "id": "photo",
+        "icon": "camera",
+        "name": "Photo & vidéo",
+        "color": "blue"
+      },
+      {
+        "id": "repas",
+        "icon": "cheers",
+        "name": "Réception",
+        "color": "mint"
+      },
+      {
+        "id": "musique",
+        "icon": "music",
+        "name": "Musique",
+        "color": "pink"
+      },
+      {
+        "id": "logistique",
+        "icon": "truck",
+        "name": "Logistique",
+        "color": "gold"
+      }
+    ],
+    "library": [
+      {
+        "day": -1,
+        "end": 1080,
+        "name": "Installation du lieu",
+        "start": 840,
+        "track": "logistique",
+        "include": true
+      },
+      {
+        "day": -1,
+        "end": 1140,
+        "name": "Répétition",
+        "start": 1080,
+        "track": "ceremonie"
+      },
+      {
+        "day": -1,
+        "end": 1350,
+        "name": "Dîner d’accueil",
+        "start": 1170,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 540,
+        "name": "Livraison des fleurs",
+        "start": 480,
+        "track": "logistique"
+      },
+      {
+        "day": 0,
+        "end": 645,
+        "name": "Coiffure & maquillage",
+        "start": 480,
+        "track": "prep",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 600,
+        "name": "Petit-déjeuner",
+        "start": 510,
+        "track": "repas"
+      },
+      {
+        "day": 0,
+        "end": 675,
+        "name": "Décoration florale",
+        "start": 495,
+        "track": "logistique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 660,
+        "name": "Installation DJ",
+        "start": 540,
+        "track": "musique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 720,
+        "name": "Photos des préparatifs",
+        "start": 570,
+        "track": "photo",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 750,
+        "name": "Habillage",
+        "start": 660,
+        "track": "prep",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 750,
+        "name": "Déjeuner",
+        "start": 645,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 840,
+        "name": "Mariage civil",
+        "start": 750,
+        "track": "ceremonie",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 945,
+        "name": "Navettes invités",
+        "start": 825,
+        "track": "logistique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 930,
+        "name": "Photos de couple",
+        "start": 840,
+        "track": "photo",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 915,
+        "name": "Cortège",
+        "start": 855,
+        "track": "ceremonie"
+      },
+      {
+        "day": 0,
+        "end": 990,
+        "name": "Cérémonie religieuse",
+        "start": 900,
+        "track": "ceremonie"
+      },
+      {
+        "day": 0,
+        "end": 1035,
+        "name": "Cérémonie laïque",
+        "start": 930,
+        "track": "ceremonie",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1110,
+        "name": "Photographies de groupe",
+        "start": 1035,
+        "track": "photo",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1155,
+        "name": "Vin d’honneur",
+        "start": 1035,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1140,
+        "name": "Saxophone live",
+        "start": 1005,
+        "track": "musique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1155,
+        "name": "Retouches",
+        "start": 1110,
+        "track": "prep"
+      },
+      {
+        "day": 0,
+        "end": 1185,
+        "name": "Entrée en salle",
+        "start": 1155,
+        "track": "ceremonie"
+      },
+      {
+        "day": 0,
+        "end": 1350,
+        "name": "Dîner de mariage",
+        "start": 1170,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1245,
+        "name": "Discours des témoins",
+        "start": 1215,
+        "track": "ceremonie"
+      },
+      {
+        "day": 0,
+        "end": 1320,
+        "name": "Animations",
+        "start": 1230,
+        "track": "musique"
+      },
+      {
+        "day": 0,
+        "end": 1395,
+        "name": "Pièce montée",
+        "start": 1350,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1395,
+        "name": "Ouverture de bal",
+        "start": 1365,
+        "track": "musique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1620,
+        "name": "Soirée dansante",
+        "start": 1395,
+        "track": "musique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1650,
+        "name": "Navettes retour",
+        "start": 1410,
+        "track": "logistique"
+      },
+      {
+        "day": 1,
+        "end": 840,
+        "name": "Brunch du lendemain",
+        "start": 660,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 1,
+        "end": 1020,
+        "name": "Nettoyage et restitution",
+        "start": 855,
+        "track": "logistique",
+        "include": true
+      }
+    ]
+  },
+  {
+    "id": "anniversaire",
+    "name": "Anniversaire",
+    "icon": "cake",
+    "cover": "/images/fete.webp",
+    "position": 2,
+    "tracks": [
+      {
+        "id": "prep",
+        "icon": "sparkles",
+        "name": "Préparatifs",
+        "color": "peach"
+      },
+      {
+        "id": "invites",
+        "icon": "guests",
+        "name": "Invités",
+        "color": "violet"
+      },
+      {
+        "id": "repas",
+        "icon": "cake",
+        "name": "Repas & gâteau",
+        "color": "pink"
+      },
+      {
+        "id": "musique",
+        "icon": "music",
+        "name": "Animations",
+        "color": "blue"
+      },
+      {
+        "id": "logistique",
+        "icon": "truck",
+        "name": "Logistique",
+        "color": "mint"
+      }
+    ],
+    "library": [
+      {
+        "day": 0,
+        "end": 990,
+        "name": "Décoration",
+        "start": 840,
+        "track": "prep",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 990,
+        "name": "Livraison du gâteau",
+        "start": 930,
+        "track": "logistique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1110,
+        "name": "Accueil des invités",
+        "start": 1020,
+        "track": "invites",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1170,
+        "name": "Apéritif",
+        "start": 1050,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1170,
+        "name": "Jeux et surprises",
+        "start": 1080,
+        "track": "musique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1290,
+        "name": "Dîner",
+        "start": 1170,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1365,
+        "name": "Gâteau et bougies",
+        "start": 1290,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1380,
+        "name": "Cadeaux",
+        "start": 1305,
+        "track": "invites",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1560,
+        "name": "Soirée dansante",
+        "start": 1380,
+        "track": "musique",
+        "include": true
+      },
+      {
+        "day": 1,
+        "end": 720,
+        "name": "Rangement",
+        "start": 600,
+        "track": "logistique"
+      }
+    ]
+  },
+  {
+    "id": "prive",
+    "name": "Réception privée",
+    "icon": "wine",
+    "cover": "/images/table.webp",
+    "position": 3,
+    "tracks": [
+      {
+        "id": "prep",
+        "icon": "sparkles",
+        "name": "Installation",
+        "color": "violet"
+      },
+      {
+        "id": "invites",
+        "icon": "guests",
+        "name": "Invités",
+        "color": "blue"
+      },
+      {
+        "id": "repas",
+        "icon": "cheers",
+        "name": "Réception",
+        "color": "mint"
+      },
+      {
+        "id": "musique",
+        "icon": "music",
+        "name": "Musique",
+        "color": "peach"
+      }
+    ],
+    "library": [
+      {
+        "day": 0,
+        "end": 1050,
+        "name": "Mise en place",
+        "start": 840,
+        "track": "prep",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1140,
+        "name": "Accueil",
+        "start": 1050,
+        "track": "invites",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1200,
+        "name": "Cocktail",
+        "start": 1080,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1185,
+        "name": "Duo acoustique",
+        "start": 1080,
+        "track": "musique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1380,
+        "name": "Dîner",
+        "start": 1200,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1275,
+        "name": "Discours",
+        "start": 1245,
+        "track": "invites"
+      },
+      {
+        "day": 0,
+        "end": 1500,
+        "name": "Soirée",
+        "start": 1380,
+        "track": "musique",
+        "include": true
+      }
+    ]
+  },
+  {
+    "id": "bapteme",
+    "name": "Baptême",
+    "icon": "hand",
+    "cover": "/images/table.webp",
+    "position": 4,
+    "tracks": [
+      {
+        "id": "prep",
+        "icon": "flower",
+        "name": "Préparatifs",
+        "color": "peach"
+      },
+      {
+        "id": "ceremonie",
+        "icon": "church",
+        "name": "Cérémonie",
+        "color": "violet"
+      },
+      {
+        "id": "photo",
+        "icon": "camera",
+        "name": "Photographie",
+        "color": "blue"
+      },
+      {
+        "id": "repas",
+        "icon": "food",
+        "name": "Réception",
+        "color": "mint"
+      }
+    ],
+    "library": [
+      {
+        "day": 0,
+        "end": 630,
+        "name": "Préparation",
+        "start": 510,
+        "track": "prep",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 660,
+        "name": "Arrivée des familles",
+        "start": 600,
+        "track": "ceremonie",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 735,
+        "name": "Baptême",
+        "start": 660,
+        "track": "ceremonie",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 810,
+        "name": "Photos de famille",
+        "start": 735,
+        "track": "photo",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 840,
+        "name": "Apéritif",
+        "start": 750,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 990,
+        "name": "Déjeuner",
+        "start": 840,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1020,
+        "name": "Souvenirs et dragées",
+        "start": 960,
+        "track": "prep"
+      }
+    ]
+  },
+  {
+    "id": "seminaire",
+    "name": "Séminaire",
+    "icon": "stage",
+    "cover": "/images/seminaire.webp",
+    "position": 5,
+    "tracks": [
+      {
+        "id": "accueil",
+        "icon": "guests",
+        "name": "Accueil",
+        "color": "peach"
+      },
+      {
+        "id": "scene",
+        "icon": "mic",
+        "name": "Conférences",
+        "color": "violet"
+      },
+      {
+        "id": "ateliers",
+        "icon": "task",
+        "name": "Ateliers",
+        "color": "blue"
+      },
+      {
+        "id": "repas",
+        "icon": "coffee",
+        "name": "Restauration",
+        "color": "mint"
+      },
+      {
+        "id": "technique",
+        "icon": "sound",
+        "name": "Technique",
+        "color": "gold"
+      }
+    ],
+    "library": [
+      {
+        "day": 0,
+        "end": 555,
+        "name": "Installation son & vidéo",
+        "start": 450,
+        "track": "technique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 600,
+        "name": "Remise des badges",
+        "start": 510,
+        "track": "accueil",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 570,
+        "name": "Café d’accueil",
+        "start": 510,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 690,
+        "name": "Plénière d’ouverture",
+        "start": 585,
+        "track": "scene",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 780,
+        "name": "Ateliers en groupes",
+        "start": 690,
+        "track": "ateliers",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 870,
+        "name": "Déjeuner",
+        "start": 780,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 975,
+        "name": "Table ronde",
+        "start": 870,
+        "track": "scene",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1065,
+        "name": "Restitution collective",
+        "start": 975,
+        "track": "ateliers",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1170,
+        "name": "Cocktail de clôture",
+        "start": 1065,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1200,
+        "name": "Démontage",
+        "start": 1080,
+        "track": "technique"
+      }
+    ]
+  },
+  {
+    "id": "entreprise",
+    "name": "Soirée d’entreprise",
+    "icon": "bag",
+    "cover": "/images/fete.webp",
+    "position": 6,
+    "tracks": [
+      {
+        "id": "accueil",
+        "icon": "guests",
+        "name": "Accueil",
+        "color": "peach"
+      },
+      {
+        "id": "scene",
+        "icon": "mic",
+        "name": "Scène",
+        "color": "indigo"
+      },
+      {
+        "id": "repas",
+        "icon": "cheers",
+        "name": "Réception",
+        "color": "mint"
+      },
+      {
+        "id": "musique",
+        "icon": "music",
+        "name": "Animations",
+        "color": "pink"
+      },
+      {
+        "id": "logistique",
+        "icon": "truck",
+        "name": "Logistique",
+        "color": "gold"
+      }
+    ],
+    "library": [
+      {
+        "day": 0,
+        "end": 1050,
+        "name": "Montage de la scène",
+        "start": 840,
+        "track": "logistique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1140,
+        "name": "Accueil des équipes",
+        "start": 1050,
+        "track": "accueil",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1200,
+        "name": "Discours de bienvenue",
+        "start": 1140,
+        "track": "scene",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1380,
+        "name": "Cocktail dînatoire",
+        "start": 1200,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1335,
+        "name": "Remise des prix",
+        "start": 1275,
+        "track": "scene",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1560,
+        "name": "Soirée DJ",
+        "start": 1365,
+        "track": "musique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1575,
+        "name": "Départ des navettes",
+        "start": 1410,
+        "track": "logistique"
+      }
+    ]
+  },
+  {
+    "id": "concert",
+    "name": "Concert",
+    "icon": "music",
+    "cover": "/images/scene.webp",
+    "position": 7,
+    "tracks": [
+      {
+        "id": "scene",
+        "icon": "mic",
+        "name": "Scène",
+        "color": "violet"
+      },
+      {
+        "id": "technique",
+        "icon": "sound",
+        "name": "Technique",
+        "color": "blue"
+      },
+      {
+        "id": "accueil",
+        "icon": "guests",
+        "name": "Public",
+        "color": "peach"
+      },
+      {
+        "id": "repas",
+        "icon": "food",
+        "name": "Catering",
+        "color": "mint"
+      },
+      {
+        "id": "logistique",
+        "icon": "truck",
+        "name": "Logistique",
+        "color": "pink"
+      }
+    ],
+    "library": [
+      {
+        "day": 0,
+        "end": 690,
+        "name": "Chargement",
+        "start": 540,
+        "track": "logistique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 780,
+        "name": "Montage régie",
+        "start": 600,
+        "track": "technique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 840,
+        "name": "Repas des équipes",
+        "start": 750,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1020,
+        "name": "Balances",
+        "start": 870,
+        "track": "scene",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1080,
+        "name": "Contrôle lumières",
+        "start": 960,
+        "track": "technique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1200,
+        "name": "Ouverture des portes",
+        "start": 1110,
+        "track": "accueil",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1245,
+        "name": "Première partie",
+        "start": 1170,
+        "track": "scene",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1380,
+        "name": "Concert",
+        "start": 1260,
+        "track": "scene",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1560,
+        "name": "Démontage",
+        "start": 1380,
+        "track": "logistique",
+        "include": true
+      }
+    ]
+  },
+  {
+    "id": "festival",
+    "name": "Festival",
+    "icon": "tent",
+    "cover": "/images/scene.webp",
+    "position": 8,
+    "tracks": [
+      {
+        "id": "scene",
+        "icon": "mic",
+        "name": "Grande scène",
+        "color": "violet"
+      },
+      {
+        "id": "studio",
+        "icon": "disc",
+        "name": "Scène découverte",
+        "color": "pink"
+      },
+      {
+        "id": "accueil",
+        "icon": "guests",
+        "name": "Public",
+        "color": "blue"
+      },
+      {
+        "id": "repas",
+        "icon": "food",
+        "name": "Restauration",
+        "color": "mint"
+      },
+      {
+        "id": "logistique",
+        "icon": "truck",
+        "name": "Production",
+        "color": "gold"
+      }
+    ],
+    "library": [
+      {
+        "day": -1,
+        "end": 1080,
+        "name": "Montage du site",
+        "start": 540,
+        "track": "logistique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 660,
+        "name": "Briefing bénévoles",
+        "start": 570,
+        "track": "logistique",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 870,
+        "name": "Ouverture du site",
+        "start": 720,
+        "track": "accueil",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1380,
+        "name": "Food trucks",
+        "start": 750,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 960,
+        "name": "Concert découverte",
+        "start": 840,
+        "track": "studio",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1080,
+        "name": "Concert acoustique",
+        "start": 960,
+        "track": "scene",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1200,
+        "name": "DJ set",
+        "start": 1080,
+        "track": "studio",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1365,
+        "name": "Tête d’affiche",
+        "start": 1230,
+        "track": "scene",
+        "include": true
+      },
+      {
+        "day": 1,
+        "end": 1380,
+        "name": "Deuxième journée",
+        "start": 720,
+        "track": "accueil",
+        "include": true
+      },
+      {
+        "day": 2,
+        "end": 960,
+        "name": "Démontage",
+        "start": 480,
+        "track": "logistique",
+        "include": true
+      }
+    ]
+  },
+  {
+    "id": "inauguration",
+    "name": "Inauguration",
+    "icon": "monument",
+    "cover": "/images/seminaire.webp",
+    "position": 9,
+    "tracks": [
+      {
+        "id": "accueil",
+        "icon": "guests",
+        "name": "Accueil",
+        "color": "mint"
+      },
+      {
+        "id": "protocole",
+        "icon": "mic",
+        "name": "Protocole",
+        "color": "violet"
+      },
+      {
+        "id": "photo",
+        "icon": "camera",
+        "name": "Médias",
+        "color": "blue"
+      },
+      {
+        "id": "repas",
+        "icon": "cheers",
+        "name": "Cocktail",
+        "color": "peach"
+      }
+    ],
+    "library": [
+      {
+        "day": 0,
+        "end": 660,
+        "name": "Accueil des invités",
+        "start": 570,
+        "track": "accueil",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 720,
+        "name": "Discours inaugural",
+        "start": 660,
+        "track": "protocole",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 750,
+        "name": "Découpe du ruban",
+        "start": 720,
+        "track": "protocole",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 810,
+        "name": "Reportage photo",
+        "start": 630,
+        "track": "photo",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 840,
+        "name": "Visite guidée",
+        "start": 750,
+        "track": "accueil",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 945,
+        "name": "Cocktail",
+        "start": 825,
+        "track": "repas",
+        "include": true
+      }
+    ]
+  },
+  {
+    "id": "vernissage",
+    "name": "Vernissage",
+    "icon": "art",
+    "cover": "/images/table.webp",
+    "position": 10,
+    "tracks": [
+      {
+        "id": "prep",
+        "icon": "art",
+        "name": "Exposition",
+        "color": "peach"
+      },
+      {
+        "id": "accueil",
+        "icon": "guests",
+        "name": "Médiation",
+        "color": "violet"
+      },
+      {
+        "id": "scene",
+        "icon": "mic",
+        "name": "Interventions",
+        "color": "blue"
+      },
+      {
+        "id": "repas",
+        "icon": "wine",
+        "name": "Réception",
+        "color": "mint"
+      }
+    ],
+    "library": [
+      {
+        "day": 0,
+        "end": 840,
+        "name": "Accrochage",
+        "start": 600,
+        "track": "prep",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 990,
+        "name": "Éclairage",
+        "start": 870,
+        "track": "prep",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1140,
+        "name": "Ouverture de la galerie",
+        "start": 1050,
+        "track": "accueil",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1215,
+        "name": "Parole aux artistes",
+        "start": 1140,
+        "track": "scene",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 1320,
+        "name": "Verre de l’amitié",
+        "start": 1215,
+        "track": "repas",
+        "include": true
+      }
+    ]
+  },
+  {
+    "id": "sport",
+    "name": "Événement sportif",
+    "icon": "trophy",
+    "cover": "/images/sport.webp",
+    "position": 11,
+    "tracks": [
+      {
+        "id": "prep",
+        "icon": "tent",
+        "name": "Installation",
+        "color": "peach"
+      },
+      {
+        "id": "accueil",
+        "icon": "guests",
+        "name": "Participants",
+        "color": "violet"
+      },
+      {
+        "id": "competition",
+        "icon": "trophy",
+        "name": "Épreuves",
+        "color": "blue"
+      },
+      {
+        "id": "repas",
+        "icon": "glass",
+        "name": "Ravitaillement",
+        "color": "mint"
+      }
+    ],
+    "library": [
+      {
+        "day": 0,
+        "end": 480,
+        "name": "Balisage",
+        "start": 360,
+        "track": "prep",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 570,
+        "name": "Retrait des dossards",
+        "start": 450,
+        "track": "accueil",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 615,
+        "name": "Échauffement",
+        "start": 570,
+        "track": "accueil",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 780,
+        "name": "Course",
+        "start": 615,
+        "track": "competition",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 825,
+        "name": "Ravitaillement",
+        "start": 645,
+        "track": "repas",
+        "include": true
+      },
+      {
+        "day": 0,
+        "end": 900,
+        "name": "Remise des prix",
+        "start": 825,
+        "track": "competition",
+        "include": true
+      }
+    ]
+  },
+  {
+    "id": "libre",
+    "name": "Sur mesure",
+    "icon": "sparkles",
+    "cover": "/images/fete.webp",
+    "position": 12,
+    "tracks": [
+      {
+        "id": "prep",
+        "icon": "sparkles",
+        "name": "Préparatifs",
+        "color": "peach"
+      },
+      {
+        "id": "accueil",
+        "icon": "guests",
+        "name": "Accueil",
+        "color": "violet"
+      },
+      {
+        "id": "programme",
+        "icon": "planning",
+        "name": "Programme",
+        "color": "blue"
+      },
+      {
+        "id": "repas",
+        "icon": "food",
+        "name": "Restauration",
+        "color": "mint"
+      },
+      {
+        "id": "logistique",
+        "icon": "truck",
+        "name": "Logistique",
+        "color": "gold"
+      }
+    ],
+    "library": [
+      {
+        "day": 0,
+        "end": 540,
+        "name": "Ouverture du lieu",
+        "start": 480,
+        "track": "prep"
+      },
+      {
+        "day": 0,
+        "end": 630,
+        "name": "Accueil des invités",
+        "start": 540,
+        "track": "accueil"
+      },
+      {
+        "day": 0,
+        "end": 750,
+        "name": "Présentation",
+        "start": 630,
+        "track": "programme"
+      },
+      {
+        "day": 0,
+        "end": 840,
+        "name": "Déjeuner",
+        "start": 750,
+        "track": "repas"
+      },
+      {
+        "day": 0,
+        "end": 1050,
+        "name": "Clôture",
+        "start": 990,
+        "track": "programme"
+      },
+      {
+        "day": 0,
+        "end": 1170,
+        "name": "Démontage",
+        "start": 1050,
+        "track": "logistique"
+      }
+    ]
+  }
+]

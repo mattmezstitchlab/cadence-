@@ -1,73 +1,29 @@
-# React + TypeScript + Vite
+# Cadence
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Application de planning et de coordination pour les mariages et les autres types d’événements déjà présents dans le catalogue. Cette branche prépare l’exploitation. Elle n’est pas un déploiement public.
 
-Currently, two official plugins are available:
+## Ce qui est fait
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- Les scripts rrweb, Design Arena et le sélecteur d’éléments sont retirés. Aucun `postMessage` ne reste dans l’application.
+- Les réponses HTTP portent des en-têtes restrictifs. Une origine étrangère ne reçoit pas le droit CORS.
+- `npm audit` ne signale plus de vulnérabilité. `react-router-dom` et `framer-motion` n’étaient pas utilisés et ont été retirés.
+- Le catalogue `event_formats` d’origine (12 types) est enregistré dans [`migrations/seeds/event_formats.json`](migrations/seeds/event_formats.json) et dans [`migrations/0001_schema.sql`](migrations/0001_schema.sql).
+- Les photos servies par l’application restent dans `public/images/`.
 
-## React Compiler
+## Ce qui reste bloqué
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Voir [`migrations/README.md`](migrations/README.md). En résumé : pas encore de projet Supabase dédié, pas de copie de `expense_defaults`, pas de connexion par compte, pas de sauvegarde activée, pas de déploiement de cette branche.
 
-## Expanding the ESLint configuration
+## Variables
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Les noms sont dans [`.env.example`](.env.example). Aucune valeur secrète ne va dans le dépôt. La clé `SUPABASE_SERVICE_ROLE_KEY` reste sur le serveur.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Vérifier en local
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm run check
+npm run lint
+npm run build
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Le répertoire racine Vercel du projet doit être `cadence`, pas la racine du dépôt. Ne pas réécrire `/api` vers `index.html` : les fonctions doivent répondre en JSON.
