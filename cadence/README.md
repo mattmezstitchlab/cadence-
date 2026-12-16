@@ -23,6 +23,14 @@ Le service worker ne met en cache ni `/api/` ni les données privées. Le pack d
 
 `https://cadence.omnibar.workers.dev` est le nom réservé. `workers_dev` et les URL de preview restent fermés : l’adresse ne sert rien tant qu’un déploiement privé n’est pas décidé. Pas de D1, R2 ni KV.
 
+## Catalogue budgétaire
+
+`expense_defaults` est vide sur `https://suscgxireorcihpppiiy.supabase.co`. Le projet d’origine n’a pas pu être identifié : sa référence n’est pas dans Git. La prendre dans Vercel, sur le déploiement `cadence-evenements-crh0.arcada.app`, variable `NEXT_PUBLIC_SUPABASE_URL`, puis lancer `npm run export:expenses` en lecture seule. Ne pas inventer les motifs et ne pas lire un autre produit du compte.
+
+## Recette
+
+`npm run recette` vise uniquement le projet neuf. Elle vérifie que la clé anon ne lit aucune des 9 tables et que le handler, qui utilise la clé service, ne mélange pas deux comptes. Elle exige `.dev.vars` et ne s’exécute pas sans ces valeurs. Aucune migration n’est relancée. Aucun déploiement.
+
 ## Vérifier
 
 ```bash

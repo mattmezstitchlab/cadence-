@@ -14,25 +14,32 @@ Les 12 types d’événements déjà récupérés sont dans [`seeds/event_format
 
 ## expense_defaults
 
-Toujours absent du dépôt et d’une route de lecture. Ne pas inventer les motifs.
+Le projet neuf `suscgxireorcihpppiiy` a déjà reçu les trois migrations. Ne pas les relancer. Son catalogue de catégories est vide.
 
-Sur le projet **d’origine**, en lecture seule :
+La référence du projet d’origine n’est pas dans Git, ni dans le bundle public de `cadence-evenements-crh0.arcada.app`. Elle est seulement dans la variable Vercel `NEXT_PUBLIC_SUPABASE_URL` de ce déploiement. Les autres projets du compte GitHub ne sont pas Cadence : ne pas les lire.
 
-```sql
-select jsonb_agg(
-  jsonb_build_object('id', id, 'name', name, 'pattern', pattern, 'position', position)
-  order by position
-)
-from public.expense_defaults;
-```
-
-Le même texte est dans [`../scripts/export-expense-defaults.sql`](../scripts/export-expense-defaults.sql). Enregistrer le JSON, puis :
+Export, en lecture seule, jamais vers le projet neuf :
 
 ```bash
+ORIGINAL_SUPABASE_URL=https://<ref-origine>.supabase.co \
+ORIGINAL_SUPABASE_KEY=<clé de lecture, hors Git> \
+node scripts/export-expense-defaults.mjs export.json
 node scripts/import-expense-defaults.mjs export.json
 ```
 
-La commande n’écrit rien en base. Elle affiche l’`INSERT` à coller dans le projet neuf. Un export vide est refusé.
+La seconde commande n’écrit rien. Elle affiche l’`INSERT` à coller dans le SQL du projet neuf. Un export vide est refusé. Le script d’export refuse `suscgxireorcihpppiiy` et n’envoie qu’un `GET`.
+
+## Recette d’isolation
+
+Le service role ignore le RLS. L’isolation se vérifie donc dans les handlers, pas seulement dans les politiques.
+
+```bash
+cp .dev.vars.example .dev.vars
+# Compléter les deux clés localement. Ne pas les commiter.
+npm run recette
+```
+
+La recette crée deux comptes fictifs, passe par le handler réel des événements, vérifie qu’un compte ne lit, ne modifie ni ne supprime l’événement de l’autre, puis efface ces comptes. Sans les clés, elle s’arrête et ne touche à rien. Elle ne relance aucune migration.
 
 ## Liens, comptes, sauvegardes
 
