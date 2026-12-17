@@ -31,9 +31,9 @@ const statusPatch = (g: Guest, status: Guest['status']) => ({
   table: status === 'declined' ? '' : g.table,
   locked: status === 'declined' ? false : g.locked,
 });
-export default function Guests({ plan }: { plan: Plan }) {
+export default function Guests({ plan, preview }: { plan: Plan; preview?: Room }) {
   const music = useMusic();
-  const [room, setRoom] = useState<Room>();
+  const [room, setRoom] = useState<Room | undefined>(preview);
   const [mode, change] = useState(0);
   const [attempt, reload] = useState(0);
   const [draft, edit] = useState<Guest>();
@@ -45,7 +45,7 @@ export default function Guests({ plan }: { plan: Plan }) {
   const [sort, sortBy] = useState('Nom');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [loading, load] = useState(true);
+  const [loading, load] = useState(!preview);
   const [last, remember] = useState<Room>();
   const [selected, select] = useState<string[]>([]);
   const [batch, action] = useState<GroupAction>();
@@ -54,6 +54,7 @@ export default function Guests({ plan }: { plan: Plan }) {
   const [message, write] = useState('');
   const [sent, setSent] = useState(false);
   useEffect(() => {
+    if (preview) return;
     let active = true;
     request<Room>(`guests?eventId=${encodeURIComponent(plan.id)}`)
       .then((d) => {
@@ -68,7 +69,7 @@ export default function Guests({ plan }: { plan: Plan }) {
     return () => {
       active = false;
     };
-  }, [plan.id, attempt]);
+  }, [plan.id, attempt, preview]);
   function refresh() {
     load(true);
     setError('');

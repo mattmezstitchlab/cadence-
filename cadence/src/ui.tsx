@@ -546,6 +546,9 @@ export function Header({
           </nav>
         )}
         <div className="header-actions">
+          <a className="btn subtle" href="/#accueil">
+            Accueil
+          </a>
           {!readOnly && (
             <IconButton label="Guide de la grille" className="help-button" onClick={() => open({ kind: 'help' })}>
               <CircleHelp size={20} />

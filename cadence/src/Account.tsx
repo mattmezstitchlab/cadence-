@@ -5,13 +5,21 @@ import { LoaderCircle } from 'lucide-react';
 import { getLocal } from './model';
 import { browserAuth, claimLegacy } from './session';
 import { Logo } from './ui';
+import { Landing } from './Landing';
 
 type Mode = 'connexion' | 'inscription' | 'recuperation';
 
 export function Authenticated({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [problem, setProblem] = useState('');
+  const [hash, setHash] = useState(() => window.location.hash);
   const accountPage = new URLSearchParams(window.location.search).has('compte');
+  const home = hash === '#accueil' || hash === '#/accueil';
+  useEffect(() => {
+    const sync = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', sync);
+    return () => window.removeEventListener('hashchange', sync);
+  }, []);
   useEffect(() => {
     let live = true;
     let unsubscribe = () => {};
@@ -64,12 +72,16 @@ export function Authenticated({ children }: { children: ReactNode }) {
         <p role="alert">{problem}</p>
       </main>
     );
+  if (!session && !accountPage) return <Landing />;
   if (!session || accountPage) return <Account session={session} />;
+  if (home) return <Landing />;
   return children;
 }
 
 function Account({ session }: { session: Session | null }) {
-  const [mode, setMode] = useState<Mode>('connexion');
+  const [mode, setMode] = useState<Mode>(
+    new URLSearchParams(window.location.search).get('intent') === 'inscription' ? 'inscription' : 'connexion',
+  );
   const [email, setEmail] = useState(session?.user.email || '');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -101,9 +113,11 @@ function Account({ session }: { session: Session | null }) {
         });
         if (error) throw error;
         if (!data.session) setNotice('Compte créé. Confirmez l’adresse reçue par e-mail avant de vous connecter.');
+        else window.location.assign('/');
       } else {
         const { error } = await client.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        window.location.assign('/');
       }
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'Action impossible.');
