@@ -57,7 +57,8 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { Controls, Format, Plan, Provider, Tab, Track } from './model';
-import { dayDiff, displayDate, downloadSchedule, initials, plural, today } from './model';
+import { dayDiff, displayDate, downloadSchedule, initials, plural, request, today } from './model';
+import { cachedPhoto, claimPhoto, releasePhoto, rememberPhoto, watchPhotos } from './faces';
 
 export function Logo() {
   return (
@@ -259,14 +260,90 @@ export function TrackIcon({ track }: { track: Track }) {
     </span>
   );
 }
-export function Avatar({ person, size = 40 }: { person: Provider; size?: number }) {
+function usePhoto(eventId: string | undefined, avatar: string) {
+  const [, refresh] = useState(0);
+  useEffect(() => watchPhotos(() => refresh((n) => n + 1)), []);
+  useEffect(() => {
+    if (!eventId || !claimPhoto(avatar)) return;
+    request<{ base64: string }>(
+      `documents?eventId=${encodeURIComponent(eventId)}&id=${encodeURIComponent(avatar)}`,
+    )
+      .then(({ base64 }) => rememberPhoto(avatar, base64))
+      .catch(() => {})
+      .finally(() => releasePhoto(avatar));
+  }, [eventId, avatar]);
+  return cachedPhoto(avatar);
+}
+export function Avatar({
+  person,
+  size = 40,
+  eventId,
+}: {
+  person: Pick<Provider, 'name' | 'avatar'>;
+  size?: number;
+  eventId?: string;
+}) {
+  const src = usePhoto(eventId, person.avatar);
   return (
     <span className="avatar" style={{ '--size': size + 'px' } as CSSProperties} title={person.name}>
-      {person.avatar ? (
-        <img src={`/images/${person.avatar}.webp`} alt={person.name} draggable={false} />
-      ) : (
-        initials(person.name)
+      {src ? <img src={src} alt="" draggable={false} /> : initials(person.name)}
+    </span>
+  );
+}
+export function FaceStack({
+  people,
+  eventId,
+  size = 34,
+  readOnly = false,
+  onOpen,
+  onAssign,
+}: {
+  people: Provider[];
+  eventId?: string;
+  size?: number;
+  readOnly?: boolean;
+  onOpen?: (person: Provider) => void;
+  onAssign?: () => void;
+}) {
+  const shown = people.slice(0, 3);
+  const extra = people.length - shown.length;
+  if (!people.length) {
+    if (readOnly || !onAssign) return null;
+    return (
+      <button
+        type="button"
+        className="face-add"
+        aria-label="Affecter un intervenant"
+        onClick={(event) => {
+          event.stopPropagation();
+          onAssign();
+        }}
+      >
+        <Plus size={14} />
+      </button>
+    );
+  }
+  return (
+    <span className="face-stack">
+      {shown.map((person) =>
+        onOpen ? (
+          <button
+            type="button"
+            className="face-hit"
+            key={person.id}
+            aria-label={person.name}
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpen(person);
+            }}
+          >
+            <Avatar person={person} size={size} eventId={eventId} />
+          </button>
+        ) : (
+          <Avatar person={person} size={size} eventId={eventId} key={person.id} />
+        ),
       )}
+      {extra > 0 && <span className="avatar rest-count">+{extra}</span>}
     </span>
   );
 }

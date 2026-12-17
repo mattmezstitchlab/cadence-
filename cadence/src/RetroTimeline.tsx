@@ -13,7 +13,8 @@ import {
   updateList,
 } from './model';
 import { useMusic } from './music';
-import { Avatar, Empty } from './ui';
+import { linkedPeople } from './faces';
+import { Empty, FaceStack } from './ui';
 
 export function DayTasks({ plan, day, saving, commit, open }: Controls & { day: number }) {
   const tasks = plan.tasks.filter((t) => t.day === day);
@@ -89,6 +90,15 @@ export default function RetroTimeline({
             }
           />
         )}
+        {!task && (
+          <FaceStack
+            people={linkedPeople(plan.providers, item.provider)}
+            eventId={plan.id}
+            readOnly={readOnly}
+            onOpen={(provider) => open({ kind: 'provider', value: provider })}
+            onAssign={() => open({ kind: 'moment', value: item })}
+          />
+        )}
         <button
           className="retro-detail"
           onClick={() => open(task ? { kind: 'task', value: item } : { kind: 'moment', value: item })}
@@ -103,12 +113,7 @@ export default function RetroTimeline({
               </small>
             )}
           </span>
-          {person && (
-            <span className="retro-person">
-              <Avatar person={person} size={36} />
-              <span>{person.name}</span>
-            </span>
-          )}
+          {person && <span className="retro-person">{person.name}</span>}
           {task && (
             <span className={'retro-status' + (item.done ? ' complete' : item.day < now ? ' late' : '')}>
               {item.done ? 'Terminée' : item.day < now ? 'En retard' : 'À faire'}

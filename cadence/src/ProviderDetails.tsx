@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { ArrowRight, ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, ChevronRight, LoaderCircle, Plus, Trash2 } from 'lucide-react';
 import type { EditorProps } from './Editors';
 import type { Provider, Controls } from './model';
-import { duration, minutes, newId, range, sortTime, updateList, dayName } from './model';
+import { duration, minutes, newId, range, request, sortTime, updateList, dayName } from './model';
 import {
   contracts,
   fmtDate,
@@ -19,7 +19,8 @@ import {
 import type { Audit, Contact, VendorInfo } from './management';
 import { Alerts, Choices, Drawer, Field, Files, History, Pill, Tabs } from './ManagementUI';
 import type { Warning } from './ManagementUI';
-import { Avatar, Empty, IconButton } from './ui';
+import { rememberPhoto } from './faces';
+import { Avatar, Dialog, Empty, IconButton } from './ui';
 
 const tabs = ['Résumé', 'Contrat & paiements', 'Jour J', 'Historique'];
 export function ProviderAlerts(props: Controls) {
@@ -117,11 +118,12 @@ export function Directory({ plan, open, commit, saving, providers }: Controls & 
   );
 }
 export function ProviderForm(props: EditorProps & { item: Provider; section?: number }) {
-  const { plan, commit, saving, open, item, close, error } = props;
+  const { plan, commit, saving, open, item, close, error, readOnly } = props;
   const [p, set] = useState<Provider>({ status: contracts[0], operation: operational[0], ...item });
   const [tab, select] = useState(props.section || 0);
   const [busy, setBusy] = useState(false);
   const [note, write] = useState('');
+  const [photoError, setPhotoError] = useState('');
   const [kind, setKind] = useState('Note');
   const exists = plan.providers.some((o) => o.id === p.id);
   const lines = plan.book.lines.filter((l) => l.provider === item.id);
@@ -130,6 +132,37 @@ export function ProviderForm(props: EditorProps & { item: Provider; section?: nu
   const timeline = plan.moments.filter((m) => m.provider === item.id).sort(sortTime);
   const history = plan.book.journal.filter((h) => h.entity === p.id || lines.some((l) => l.id === h.entity));
   const patch = (delta: Partial<Provider>) => set({ ...p, ...delta });
+  async function photo(file: File) {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || !file.size || file.size > 3000000) {
+      setPhotoError('Choisissez une image JPEG, PNG ou WebP de 3 Mo maximum.');
+      return;
+    }
+    setBusy(true);
+    setPhotoError('');
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+        reader.onerror = () => reject(new Error('Fichier illisible.'));
+        reader.readAsDataURL(file);
+      });
+      const ref = await request<{ id: string; name: string; type: string; size: number }>('documents', 'POST', {
+        eventId: plan.id,
+        base64,
+        name: file.name,
+        type: file.type,
+      });
+      rememberPhoto(ref.id, base64);
+      patch({
+        avatar: ref.id,
+        docs: [...(p.docs || []), { ...ref, kind: 'Autre', essential: false }],
+      });
+    } catch (e) {
+      setPhotoError(e instanceof Error ? e.message : 'Import de la photo impossible.');
+    } finally {
+      setBusy(false);
+    }
+  }
   const field = (key: keyof Omit<VendorInfo, 'docs' | 'directory'>, label: string, type = 'text') => (
     <Field label={label} type={type} value={p[key]} onChange={(s) => patch({ [key]: s })} />
   );
@@ -168,6 +201,25 @@ export function ProviderForm(props: EditorProps & { item: Provider; section?: nu
     )
       close();
   }
+  if (readOnly)
+    return (
+      <Dialog title={p.name || 'Prestataire'} close={close}>
+        <div className="readonly-details">
+          <p>
+            <Avatar person={p} size={48} eventId={plan.id} />
+            {p.name}
+            {p.role ? ` · ${p.role}` : ''}
+          </p>
+          {p.phone && <p>{p.phone}</p>}
+          {p.email && <p>{p.email}</p>}
+          {timeline.map((moment) => (
+            <p key={moment.id}>
+              {dayName(moment.day)} · {range(moment)} · {moment.name}
+            </p>
+          ))}
+        </div>
+      </Dialog>
+    );
   return (
     <Drawer
       title={exists ? item.name : 'Ajouter un prestataire'}
@@ -184,9 +236,26 @@ export function ProviderForm(props: EditorProps & { item: Provider; section?: nu
         {tab === 0 && (
           <>
             <div className="profile-heading">
-              {exists && <Avatar person={p} size={68} />}
+              <div className="profile-photo">
+                <Avatar person={p} size={68} eventId={plan.id} />
+                <label className="btn slim file-pick">
+                  {busy ? <LoaderCircle size={14} className="spin" /> : null}
+                  {p.avatar ? 'Remplacer' : 'Photo'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={busy}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      if (file) void photo(file);
+                      event.target.value = '';
+                    }}
+                  />
+                </label>
+              </div>
               <Field label="Nom commercial" value={p.name} required onChange={(name) => patch({ name })} />
             </div>
+            {photoError && <p role="alert">{photoError}</p>}
             <div className="form-cols">
               <Field label="Catégorie / prestation" value={p.role} onChange={(role) => patch({ role })} />
               {field('contact', 'Personne de contact')}

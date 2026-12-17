@@ -37,6 +37,7 @@ export type DayData = {
     responsible: string;
   }[];
   finance: { budget: number; committed: number; paid: number; currency: string } | null;
+  photos?: Record<string, string>;
 };
 export type Op = {
   id: string;
@@ -376,6 +377,21 @@ export async function limited(data: DayData, include: string[], old?: DayData): 
       if (!content || atob(content).length !== d.size) throw new Error('Document incomplet : ' + d.name);
       base.docs.push({ ...d, base64: content });
     }
+  const photos: Record<string, string> = {};
+  if (enabled('providers')) {
+    for (const provider of base.providers) {
+      if (!/^[0-9a-f-]{36}$/i.test(provider.avatar || '')) continue;
+      try {
+        const prior = old?.photos?.[provider.avatar];
+        const content =
+          prior || (await request<{ base64: string }>(`documents?${accessParam}&id=${provider.avatar}`)).base64;
+        if (content) photos[provider.avatar] = content;
+      } catch {
+        /* The initials remain available offline. */
+      }
+    }
+  }
+  base.photos = photos;
   return base;
 }
 export async function prepare(pin: string, device: boolean, days: number, include: string[], etag = '') {
