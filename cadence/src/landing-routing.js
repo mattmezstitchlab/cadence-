@@ -1,4 +1,5 @@
 const GENERIC_EVENT = '1';
+const WORKSPACE_TABS = new Set(['planning', 'prestataires', 'invites', 'budget', 'taches']);
 const PREVIEW_FEATURES = new Set([
   'planning',
   'prestataires',
@@ -13,6 +14,16 @@ const PREVIEW_FEATURES = new Set([
 
 export function isPreviewFeature(value) {
   return typeof value === 'string' && PREVIEW_FEATURES.has(value);
+}
+
+export function isRootLanding(pathname, search, hash) {
+  if (pathname !== '/' && pathname !== '/index.html') return false;
+  const params = new URLSearchParams(search);
+  if (params.has('compte') || params.has('creation') || isPreviewFeature(params.get('vitrine'))) return false;
+  if (params.get('equipe') || params.get('jour') || params.get('partage')) return false;
+  if (params.has('musique') || params.has('dj')) return false;
+  const route = hash.replace(/^#\/?/, '');
+  return !WORKSPACE_TABS.has(route);
 }
 
 function eventIntent(value) {
@@ -38,7 +49,7 @@ export function accountHref(formatId) {
 }
 
 export function postAuthHref(formatId) {
-  return formatId ? `/?creation=${encodeURIComponent(eventIntent(formatId))}` : '/';
+  return formatId ? `/?creation=${encodeURIComponent(eventIntent(formatId))}` : '/#planning';
 }
 
 export function validEventIntent(value, formatIds) {

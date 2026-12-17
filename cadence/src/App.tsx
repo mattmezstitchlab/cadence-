@@ -15,9 +15,9 @@ import {
 } from './model';
 import DayDesk, { OfflineButton, OfflineLanding } from './DayDesk';
 import { Authenticated } from './Account';
-import { ShowcaseRoute } from './Landing';
+import { Landing, ShowcaseRoute } from './Landing';
 import { publicFormats } from './catalog';
-import { isPreviewFeature, validEventIntent } from './landing-routing.js';
+import { isPreviewFeature, isRootLanding, validEventIntent } from './landing-routing.js';
 import { cachedLaunch, deskBase, hasLocal } from './offline';
 import './management.css';
 import { MusicProvider, SharedMusic } from './Playlist';
@@ -49,6 +49,7 @@ export default function App() {
   if (teamKey) return <DayDesk />;
   if (musicAccess) return <SharedMusic />;
   if (linkKey) return <Workspace />;
+  if (isRootLanding(window.location.pathname, window.location.search, window.location.hash)) return <Landing />;
   if (!navigator.onLine || cachedLaunch) return dayKey ? <DayDesk /> : <OfflineLanding />;
   return <Authenticated>{dayKey ? <DayDesk /> : <Workspace />}</Authenticated>;
 }

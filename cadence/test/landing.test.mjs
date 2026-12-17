@@ -4,6 +4,8 @@ import test from 'node:test';
 import {
   accountHref,
   eventStartHref,
+  isPreviewFeature,
+  isRootLanding,
   postAuthHref,
   validEventIntent,
 } from '../src/landing-routing.js';
@@ -20,7 +22,31 @@ const preview = read('../src/preview-data.ts');
 const app = read('../src/App.tsx');
 const account = read('../src/Account.tsx');
 const editors = read('../src/Editors.tsx');
+const headers = read('../public/_headers');
+const previewCss = read('../src/landing.css');
 const mariage = formats.find((format) => format.id === 'mariage');
+
+test('the root is the landing unless a direct app, account, preview or share route is explicit', () => {
+  assert.equal(isRootLanding('/', '', ''), true);
+  assert.equal(isRootLanding('/', '', '#accueil'), true);
+  assert.equal(isRootLanding('/', '', '#fonctions'), true);
+  assert.equal(isRootLanding('/workspace', '', ''), false);
+  assert.equal(isRootLanding('/', '?compte', ''), false);
+  assert.equal(isRootLanding('/', '?creation=mariage', ''), false);
+
+  for (const tab of ['planning', 'prestataires', 'invites', 'budget', 'taches']) {
+    assert.equal(isRootLanding('/', '', `#${tab}`), false, tab);
+    assert.equal(isRootLanding('/', '', `#/${tab}`), false, `/${tab}`);
+  }
+  for (const query of ['?partage=token', '?equipe=token', '?jour=event', '?musique=token', '?dj=token']) {
+    assert.equal(isRootLanding('/', query, ''), false, query);
+  }
+
+  const features = ['planning', 'prestataires', 'invites', 'seating', 'budget', 'tasks', 'playlist', 'day', 'offline'];
+  assert.equal(features.every(isPreviewFeature), true);
+  for (const feature of features) assert.equal(isRootLanding('/', `?vitrine=${feature}`, ''), false, feature);
+  assert.equal(isRootLanding('/', '?vitrine=unknown', ''), true);
+});
 
 test('the landing keeps the twelve real event types and uses twelve distinct local photographs', () => {
   assert.equal(formats.length, 12);
@@ -74,6 +100,7 @@ test('all twelve cards preserve their selected format across login and sign-up',
     assert.equal(signIn.searchParams.get('event'), format.id);
   }
   assert.equal(eventStartHref(true), '/?creation=1');
+  assert.equal(postAuthHref(), '/#planning');
   assert.equal(validEventIntent('not-a-format', ids), undefined);
   assert.equal(validEventIntent('1', ids), '1');
 });
@@ -82,9 +109,20 @@ test('the showcase uses isolated local demo data and opening a format never crea
   const showcaseGuard = app.indexOf('if (isPreviewFeature(showcase))');
   const authGate = app.indexOf('return <Authenticated>');
   assert.ok(showcaseGuard >= 0 && authGate > showcaseGuard, 'preview route must run before authentication/data loading');
-  assert.ok(landing.includes('src={`/?vitrine=${feature}`}'));
+  assert.ok(landing.includes('<ShowcaseRoute key={`desktop-${feature}`} feature={feature} embedded />'));
+  assert.ok(landing.includes('<ShowcaseRoute key={`mobile-${feature}`} feature={feature} embedded />'));
+  assert.equal(landing.includes('<iframe'), false, 'showcase screens render directly, without framing the production origin');
+  assert.ok(previewCss.includes('container-name: showcase-preview'));
+  assert.equal(headers.includes('X-Frame-Options: DENY'), true);
+  assert.equal(headers.includes("frame-ancestors 'none'"), true);
   assert.ok(landing.includes('<Guests plan={plan} preview={room} />'));
   assert.ok(landing.includes('<Providers {...controls} showSchedule={() => {}} preview />'));
+  const showcaseRoute = landing.slice(landing.indexOf('export function ShowcaseRoute'), landing.indexOf('function pendingCreationIntent'));
+  assert.ok(showcaseRoute.includes('<div className="showcase-inert" inert>'));
+  assert.ok(landing.includes("id: 'cadence-vitrine-demo'"));
+  assert.equal(showcaseRoute.includes('fetch('), false);
+  assert.equal(showcaseRoute.includes('request<'), false);
+  assert.equal(showcaseRoute.includes('/api/'), false);
   assert.ok(app.includes("setModal({ kind: 'event', action: 'create' })"));
   assert.ok(app.includes('initialFormatId={initialFormatId}'));
   assert.ok(editors.includes('const suggestedFormat = formats.find'));
