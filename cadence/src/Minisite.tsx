@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Format, Plan } from './model';
 import { request } from './model';
-import type { Guest, SiteConfig } from './management';
+import type { Guest, SiteConfig, SitePhase } from './management';
 import type { Commit } from './model';
 import { cachedPhoto, rememberPhoto, watchPhotos } from './faces';
 import { useMusic } from './music';
-import { PASS_DAYS, defaultSite, hashToken, projectSite, sanitizeSite } from '../server/site.js';
+import { PASS_DAYS, defaultSite, hashToken, projectSite, sanitizeSite, timeZones } from '../server/site.js';
 import { SiteCanvas, type SiteViewData } from './SiteView';
 import { PublicMomentButton } from './ui';
 
@@ -31,6 +31,17 @@ const names: Record<string, string> = {
   team: 'Équipe et prestataires',
   music: 'Suggestions musicales',
   links: 'Liens utiles',
+  clock: 'Horloge',
+  now: 'Moment en cours',
+  flash: 'Dernière minute',
+  seat: 'Ma table',
+  useful: 'Informations utiles',
+  thanks: 'Remerciements',
+  memories: 'Souvenirs',
+  album: 'Album photo',
+  videos: 'Vidéos',
+  playlist: 'Playlist',
+  guestbook: 'Livre d’or',
 };
 
 async function readFile(file: File) {
@@ -68,6 +79,7 @@ export function Minisite({
     if (mode === 'preview' && dialog && !dialog.open) dialog.showModal();
   }, [mode]);
   const [frame, setFrame] = useState<'desktop' | 'mobile'>('desktop');
+  const [phase, setPhase] = useState<SitePhase>('before');
   const [selected, setSelected] = useState('cover');
   const [dragged, setDragged] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
@@ -103,19 +115,32 @@ export function Minisite({
     if (src) images[id] = src;
   }
   const songs = [...(music?.byMoment.values() || [])].flat();
+  const rows = phase === 'before' ? site.sections : site.phases[phase];
   const view = projectSite(
     { ...plan, book: { ...plan.book, site, docs } },
-    { formatName: format.name, cover: format.cover, songs, images },
+    { formatName: format.name, cover: format.cover, songs, images, phase },
     true,
   ) as SiteViewData | null;
+  function writeRows(next: SiteConfig['sections']) {
+    setSite((current) =>
+      phase === 'before'
+        ? { ...current, sections: next }
+        : { ...current, phases: { ...current.phases, [phase]: next } },
+    );
+  }
+  function choosePhase(next: SitePhase) {
+    const list = next === 'before' ? site.sections : site.phases[next];
+    setPhase(next);
+    if (!list.some((item) => item.id === selected)) setSelected(list[0]?.id || 'cover');
+  }
   function move(index: number, direction: number) {
-    const next = site.sections.slice();
+    const next = rows.slice();
     const target = index + direction;
     if (target < 0 || target >= next.length) return;
     const current = next[index];
     next[index] = next[target];
     next[target] = current;
-    setSite({ ...site, sections: next });
+    writeRows(next);
   }
   async function upload(file: File, assign: (id: string) => void) {
     setProblem('');
@@ -168,23 +193,65 @@ export function Minisite({
       </div>
       {problem && <p role="alert">{problem}</p>}
       {mode === 'edit' && (
+        <div className="site-phases" role="tablist" aria-label="Temporalité affichée">
+          {(
+            [
+              ['before', 'Avant'],
+              ['day', 'Jour J'],
+              ['after', 'Après'],
+            ] as const
+          ).map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={phase === id} onClick={() => choosePhase(id)}>
+              {label}
+            </button>
+          ))}
+          <span className="form-note">Aperçu indépendant de la date. L’identité et le lien invité restent communs.</span>
+        </div>
+      )}
+      {mode === 'edit' && (
+        <div className="site-live">
+          <label>
+            Affichage invité
+            <select
+              value={site.live}
+              onChange={(event) => setSite({ ...site, live: event.target.value as SiteConfig['live'] })}
+            >
+              <option value="auto">Automatique, selon la date</option>
+              <option value="before">Toujours Avant</option>
+              <option value="day">Toujours Jour J</option>
+              <option value="after">Toujours Après</option>
+            </select>
+          </label>
+          <label>
+            Fuseau horaire
+            <select value={site.timezone} onChange={(event) => setSite({ ...site, timezone: event.target.value })}>
+              {timeZones.map(([zone, label]) => (
+                <option key={zone} value={zone}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+      {mode === 'edit' && (
         <div className="site-studio">
           <aside className="site-studio-sidebar" aria-label="Sections du mini-site">
           <h3>Sections</h3>
           <div className="site-sections">
-            {site.sections.map((section, index) => (
-              <div key={section.id} className={selected === section.id ? "site-section-active" : ""} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (!dragged || dragged === section.id) return; const next = site.sections.slice(); const from = next.findIndex(item => item.id === dragged); if (from < 0) return; const [item] = next.splice(from, 1); next.splice(index, 0, item); setSite({ ...site, sections: next }); setDragged(null); }}>
+            {rows.map((section, index) => (
+              <div key={section.id} className={selected === section.id ? "site-section-active" : ""} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (!dragged || dragged === section.id) return; const next = rows.slice(); const from = next.findIndex(item => item.id === dragged); if (from < 0) return; const [item] = next.splice(from, 1); next.splice(index, 0, item); writeRows(next); setDragged(null); }}>
                 <label>
                   <input
                     type="checkbox"
                     checked={section.visible}
+                    disabled={section.id === 'guestbook'}
                     onChange={(event) =>
-                      setSite({
-                        ...site,
-                        sections: site.sections.map((item) =>
-                          item.id === section.id ? { ...item, visible: event.target.checked } : item,
+                      writeRows(
+                        rows.map((item) =>
+                          item.id === section.id ? { ...item, visible: section.id === 'guestbook' ? false : event.target.checked } : item,
                         ),
-                      })
+                      )
                     }
                   />
                   </label>
@@ -280,7 +347,7 @@ export function Minisite({
             Publier cette photo sur le mini-site
           </label>
           </div>
-          <div className="site-context-group" hidden={selected !== "gallery" && selected !== "all"}>
+          <div className="site-context-group" hidden={selected !== "gallery" && selected !== "album" && selected !== "all"}>
           <label className="btn slim file-pick">
             Ajouter à la galerie
             <input
@@ -346,8 +413,94 @@ export function Minisite({
             </button>
           )}
           </div>
+          <div className="site-context-group" hidden={selected !== "flash" && selected !== "all"}>
+          <label>
+            Dernière minute
+            <textarea value={site.flash} maxLength={2000} onChange={(event) => setSite({ ...site, flash: event.target.value })} />
+          </label>
           </div>
-          {["places","team","music","rsvp"].includes(selected) && <p className="form-note">Cette section utilise les informations de l’événement. Modifiez-les dans les outils CADENCE correspondants.</p>}
+          <div className="site-context-group" hidden={selected !== "useful" && selected !== "all"}>
+          <label>
+            Informations utiles
+            <textarea value={site.useful} maxLength={2000} onChange={(event) => setSite({ ...site, useful: event.target.value })} />
+          </label>
+          </div>
+          <div className="site-context-group" hidden={selected !== "thanks" && selected !== "all"}>
+          <label>
+            Remerciements
+            <textarea value={site.thanks} maxLength={2000} onChange={(event) => setSite({ ...site, thanks: event.target.value })} />
+          </label>
+          </div>
+          <div className="site-context-group" hidden={selected !== "memories" && selected !== "all"}>
+          <label>
+            Souvenirs
+            <textarea value={site.memories} maxLength={2000} onChange={(event) => setSite({ ...site, memories: event.target.value })} />
+          </label>
+          </div>
+          <div className="site-context-group" hidden={selected !== "videos" && selected !== "all"}>
+          {site.videos.map((link, index) => (
+            <div className="site-link" key={`${link.url}-${index}`}>
+              <input
+                value={link.label}
+                aria-label="Nom de la vidéo"
+                onChange={(event) =>
+                  setSite({
+                    ...site,
+                    videos: site.videos.map((item, position) =>
+                      position === index ? { ...item, label: event.target.value } : item,
+                    ),
+                  })
+                }
+              />
+              <input
+                value={link.url}
+                aria-label="Adresse HTTPS de la vidéo"
+                onChange={(event) =>
+                  setSite({
+                    ...site,
+                    videos: site.videos.map((item, position) =>
+                      position === index ? { ...item, url: event.target.value } : item,
+                    ),
+                  })
+                }
+              />
+              <button
+                type="button"
+                onClick={() => setSite({ ...site, videos: site.videos.filter((_, position) => position !== index) })}
+              >
+                Retirer
+              </button>
+            </div>
+          ))}
+          {site.videos.length < 6 && (
+            <button type="button" className="btn" onClick={() => setSite({ ...site, videos: [...site.videos, { label: '', url: 'https://' }] })}>
+              Lien vidéo
+            </button>
+          )}
+          </div>
+          <div className="site-context-group" hidden={phase === "before" || selected === "all" || selected !== rows[0]?.id}>
+          <label>
+            Typographie des titres
+            <select
+              value={site.titleFont}
+              onChange={(event) => setSite({ ...site, titleFont: event.target.value as SiteConfig['titleFont'] })}
+            >
+              <option value="serif">Playfair Display</option>
+              <option value="sans">DM Sans</option>
+            </select>
+          </label>
+          <label>
+            Couleur
+            <select value={site.tone} onChange={(event) => setSite({ ...site, tone: event.target.value as SiteConfig['tone'] })}>
+              <option value="paper">Blanc</option>
+              <option value="ink">Noir</option>
+            </select>
+          </label>
+          </div>
+          </div>
+          {["places","team","music","rsvp","clock","now","program","seat","playlist"].includes(selected) && <p className="form-note">Cette section utilise les informations de l’événement. Modifiez-les dans les outils CADENCE correspondants.</p>}
+          {selected === "guestbook" && <p className="form-note">Le livre d’or n’est pas relié. Aucun message n’est enregistré.</p>}
+          {selected === "videos" && <p className="form-note">Seuls des liens HTTPS sont publiés. Aucune vidéo n’est hébergée ici.</p>}
           <p className="form-note">
             Le titre, la date, le lieu, le programme, les prestataires autorisés et les réponses proviennent de
             l’événement. Les montants, contrats et coordonnées privées ne sont pas publiés.
@@ -360,7 +513,18 @@ export function Minisite({
         <div className="site-preview">
           <div className="site-modes" style={{ position: 'sticky', top: 0, zIndex: 10, background: 'white', padding: 16, marginBottom: 16 }}>
             <button type="button" onClick={() => setMode('edit')}>← Retour à l’éditeur</button>
-            <span>Aperçu invité · non publié</span>
+            <span>Aperçu {phase === 'day' ? 'Jour J' : phase === 'after' ? 'Après' : 'Avant'} · non publié</span>
+            {(
+              [
+                ['before', 'Avant'],
+                ['day', 'Jour J'],
+                ['after', 'Après'],
+              ] as const
+            ).map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={phase === id} onClick={() => choosePhase(id)}>
+                {label}
+              </button>
+            ))}
             <button type="button" aria-pressed={frame === 'desktop'} onClick={() => setFrame('desktop')}>
               Ordinateur
             </button>

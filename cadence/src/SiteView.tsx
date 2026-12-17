@@ -2,6 +2,8 @@ import { Fragment, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import './site.css';
 
+export type SiteMoment = { name: string; day: number; start: string; end: string; place: string };
+
 export type SiteViewData = {
   title: string;
   date: string;
@@ -11,7 +13,7 @@ export type SiteViewData = {
   sections: string[];
   cover: { image: string; fallback: string; venue: string } | null;
   story: string;
-  program: { name: string; day: number; start: string; end: string; place: string }[];
+  program: SiteMoment[];
   places: { venue: string; address: string; routes: string; parking: string } | null;
   practical: string;
   stay: string;
@@ -22,6 +24,15 @@ export type SiteViewData = {
   pot: string;
   rsvp: boolean;
   greeting?: string;
+  phase?: 'before' | 'day' | 'after';
+  timezone?: string;
+  banner?: string;
+  flash?: string;
+  useful?: string;
+  seat?: { table: string; places: number } | null;
+  thanks?: string;
+  memories?: string;
+  videos?: { label: string; url: string }[];
 };
 
 const labels: Record<string, string> = {
@@ -32,8 +43,16 @@ const labels: Record<string, string> = {
   stay: 'Hébergements et transports',
   gallery: 'Galerie',
   team: 'Équipe et prestataires',
-  music: 'Suggestions musicales',
+  music: 'Musique',
   links: 'Liens utiles',
+  flash: 'Dernière minute',
+  useful: 'Informations utiles',
+  thanks: 'Remerciements',
+  memories: 'Souvenirs',
+  album: 'Album',
+  videos: 'Vidéos',
+  playlist: 'Playlist',
+  seat: 'Ma table',
 };
 
 function dayLabel(day: number) {
@@ -54,6 +73,258 @@ function countdown(date: string) {
   return 'L’événement a eu lieu';
 }
 
+function useNow() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return now;
+}
+
+function zonedClock(now: Date, timezone: string) {
+  return new Intl.DateTimeFormat('fr-FR', {
+    timeZone: timezone || 'Europe/Paris',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).format(now);
+}
+
+function zonedMinutes(now: Date, timezone: string) {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: timezone || 'Europe/Paris',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const hour = Number(parts.find((part) => part.type === 'hour')?.value || 0);
+  const minute = Number(parts.find((part) => part.type === 'minute')?.value || 0);
+  return hour * 60 + minute;
+}
+
+function asMinutes(value: string) {
+  const [hour, minute] = value.split(':').map(Number);
+  return hour * 60 + minute;
+}
+
+function programList(moments: SiteMoment[]) {
+  return (
+    <div className="site-program">
+      {[...moments]
+        .sort((a, b) => a.day - b.day || a.start.localeCompare(b.start))
+        .map((moment) => (
+          <p className="site-program-moment" key={`${moment.day}-${moment.start}-${moment.name}`}>
+            <b>
+              {dayLabel(moment.day)} · {moment.start}–{moment.end}
+            </b>
+            <span>
+              {moment.name}
+              {moment.place ? ` · ${moment.place}` : ''}
+            </span>
+          </p>
+        ))}
+    </div>
+  );
+}
+
+function placesBlock(places: NonNullable<SiteViewData['places']>) {
+  return (
+    <>
+      {places.venue && <p>{places.venue}</p>}
+      {places.address && <p>{places.address}</p>}
+      {places.routes && <p>{places.routes}</p>}
+      {places.parking && <p>{places.parking}</p>}
+    </>
+  );
+}
+
+function musicList(songs: SiteViewData['music']) {
+  return songs.map((song) => (
+    <p key={`${song.title}-${song.artist}`}>
+      {song.title} · {song.artist}
+    </p>
+  ));
+}
+
+function DayView({ view }: { view: SiteViewData }) {
+  const now = useNow();
+  const timezone = view.timezone || 'Europe/Paris';
+  const minute = zonedMinutes(now, timezone);
+  const running = view.program.filter((moment) => moment.day === 0);
+  const current = running.find((moment) => asMinutes(moment.start) <= minute && minute < asMinutes(moment.end)) || null;
+  const next = running.find((moment) => asMinutes(moment.start) > minute) || null;
+  const blocks: Record<string, ReactNode> = {
+    clock: (
+      <section className="site-clock-block">
+        <p className="site-kicker">Heure locale</p>
+        <p className="site-clock">{zonedClock(now, timezone)}</p>
+      </section>
+    ),
+    now: (
+      <section>
+        <h2>En ce moment</h2>
+        <div className="site-now">
+          <article>
+            <p className="site-kicker">Moment actuel</p>
+            {current ? (
+              <p>
+                <b>
+                  {current.start}–{current.end}
+                </b>
+                <span>
+                  {current.name}
+                  {current.place ? ` · ${current.place}` : ''}
+                </span>
+              </p>
+            ) : (
+              <p>Aucun moment en cours.</p>
+            )}
+          </article>
+          <article>
+            <p className="site-kicker">Prochain moment</p>
+            {next ? (
+              <p>
+                <b>
+                  {next.start}–{next.end}
+                </b>
+                <span>
+                  {next.name}
+                  {next.place ? ` · ${next.place}` : ''}
+                </span>
+              </p>
+            ) : (
+              <p>Aucun moment ensuite.</p>
+            )}
+          </article>
+        </div>
+      </section>
+    ),
+    program: view.program.length > 0 ? (
+      <section>
+        <h2>{labels.program}</h2>
+        {programList(view.program)}
+      </section>
+    ) : null,
+    flash: view.flash ? (
+      <section>
+        <h2>{labels.flash}</h2>
+        <p>{view.flash}</p>
+      </section>
+    ) : null,
+    seat: (
+      <section>
+        <h2>{labels.seat}</h2>
+        {view.seat ? (
+          view.seat.table ? (
+            <p>
+              <b>{view.seat.table}</b>
+              {view.seat.places > 0 ? (
+                <span>{view.seat.places > 1 ? `${view.seat.places} places` : '1 place'}</span>
+              ) : null}
+            </p>
+          ) : (
+            <p>Votre place n’est pas encore indiquée.</p>
+          )
+        ) : (
+          <p>Votre table apparaît avec votre lien personnel.</p>
+        )}
+      </section>
+    ),
+    places: view.places && Object.values(view.places).some(Boolean) ? (
+      <section>
+        <h2>{labels.places}</h2>
+        {placesBlock(view.places)}
+      </section>
+    ) : null,
+    music: view.music.length > 0 ? (
+      <section>
+        <h2>{labels.music}</h2>
+        {musicList(view.music)}
+      </section>
+    ) : null,
+    useful: view.useful ? (
+      <section>
+        <h2>{labels.useful}</h2>
+        <p>{view.useful}</p>
+      </section>
+    ) : null,
+  };
+  return (
+    <>
+      <header className={`site-live-head ${view.banner ? 'has-image' : ''}`}>
+        {view.banner && <img src={view.banner} alt="" />}
+        <div>
+          {view.format && <p>{view.format}</p>}
+          <h1>{view.title}</h1>
+        </div>
+      </header>
+      {view.sections.map((id) => (
+        <Fragment key={id}>{blocks[id] || null}</Fragment>
+      ))}
+    </>
+  );
+}
+
+function AfterView({ view }: { view: SiteViewData }) {
+  const blocks: Record<string, ReactNode> = {
+    thanks: view.thanks ? (
+      <section>
+        <h2>{labels.thanks}</h2>
+        <p>{view.thanks}</p>
+      </section>
+    ) : null,
+    memories: view.memories ? (
+      <section>
+        <h2>{labels.memories}</h2>
+        <p>{view.memories}</p>
+      </section>
+    ) : null,
+    album: view.gallery.length > 0 ? (
+      <section>
+        <h2>{labels.album}</h2>
+        <div className="site-gallery">
+          {view.gallery.map((src) => (
+            <img key={src.slice(0, 48)} src={src} alt="" />
+          ))}
+        </div>
+      </section>
+    ) : null,
+    videos: view.videos && view.videos.length > 0 ? (
+      <section>
+        <h2>{labels.videos}</h2>
+        {view.videos.map((video) => (
+          <p key={video.url}>
+            <a href={video.url}>{video.label}</a>
+          </p>
+        ))}
+      </section>
+    ) : null,
+    playlist: view.music.length > 0 ? (
+      <section>
+        <h2>{labels.playlist}</h2>
+        {musicList(view.music)}
+      </section>
+    ) : null,
+  };
+  return (
+    <>
+      <header className={`site-live-head ${view.banner ? 'has-image' : ''}`}>
+        {view.banner && <img src={view.banner} alt="" />}
+        <div>
+          {view.format && <p>{view.format}</p>}
+          <h1>{view.title}</h1>
+          <p>Après</p>
+        </div>
+      </header>
+      {view.sections.map((id) => (
+        <Fragment key={id}>{blocks[id] || null}</Fragment>
+      ))}
+    </>
+  );
+}
+
 export function SiteCanvas({
   view,
   reply,
@@ -68,6 +339,7 @@ export function SiteCanvas({
   const date = view.date
     ? new Date(`${view.date}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
     : '';
+  const phase = view.phase === 'day' || view.phase === 'after' ? view.phase : 'before';
   async function send(status: 'confirmed' | 'declined') {
     if (busy) return;
     if (preview || !reply) {
@@ -85,141 +357,168 @@ export function SiteCanvas({
       setBusy(false);
     }
   }
-  return (
-    <article className={`public-site tone-${view.tone} font-${view.titleFont}`}>
-      {view.sections.map((id) => {
-        const sections: Record<string, ReactNode> = {
-        cover: (<>{view.sections.includes('cover') && view.cover && (
-        <header className={`site-cover ${view.cover.image || view.cover.fallback ? "has-image" : ""}`}>
-          {(view.cover.image || view.cover.fallback) && (
-            <img src={view.cover.image || view.cover.fallback} alt="" />
-          )}
-          <div className="site-cover-copy">
-            {view.format && <p>{view.format}</p>}
-            <h1>{view.title}</h1>
-            <p>
-              {date}
-              {view.cover.venue ? ` · ${view.cover.venue}` : ''}
-            </p>
-            <p className="site-count">{countdown(view.date)}</p>
-          </div>
-        </header>
-      )}</>),
-        story: (<>{view.sections.includes('story') && view.story && (
-        <section>
-          <h2>{labels.story}</h2>
-          <p>{view.story}</p>
-        </section>
-      )}</>),
-        program: (<>{view.sections.includes('program') && view.program.length > 0 && (
-        <section>
-          <h2>{labels.program}</h2>
-          <div className="site-program">
-          {[...view.program].sort((a,b) => a.day - b.day || a.start.localeCompare(b.start)).map((moment) => (
-            <p className="site-program-moment" key={`${moment.day}-${moment.start}-${moment.name}`}>
-              <b>
-                {dayLabel(moment.day)} · {moment.start}–{moment.end}
-              </b>
-              <span>
-                {moment.name}
-                {moment.place ? ` · ${moment.place}` : ''}
-              </span>
-            </p>
-          ))}
-          </div>
-        </section>
-      )}</>),
-        places: (<>{view.sections.includes('places') && view.places && Object.values(view.places).some(Boolean) && (
-        <section>
-          <h2>{labels.places}</h2>
-          {view.places.venue && <p>{view.places.venue}</p>}
-          {view.places.address && <p>{view.places.address}</p>}
-          {view.places.routes && <p>{view.places.routes}</p>}
-          {view.places.parking && <p>{view.places.parking}</p>}
-        </section>
-      )}</>),
-        practical: (<>{view.sections.includes('practical') && view.practical && (
-        <section>
-          <h2>{labels.practical}</h2>
-          <p>{view.practical}</p>
-        </section>
-      )}</>),
-        stay: (<>{view.sections.includes('stay') && view.stay && (
-        <section>
-          <h2>{labels.stay}</h2>
-          <p>{view.stay}</p>
-        </section>
-      )}</>),
-        gallery: (<>{view.sections.includes('gallery') && view.gallery.length > 0 && (
-        <section>
-          <h2>{labels.gallery}</h2>
-          <div className="site-gallery">
-            {view.gallery.map((src) => (
-              <img key={src.slice(0, 48)} src={src} alt="" />
-            ))}
-          </div>
-        </section>
-      )}</>),
-        team: (<>{view.sections.includes('team') && view.team.length > 0 && (
-        <section>
-          <h2>{labels.team}</h2>
-          {view.team.map((person) => (
-            <p key={person.name}>
-              <b>{person.name}</b>
-              {person.role ? <span>{person.role}</span> : null}
-            </p>
-          ))}
-        </section>
-      )}</>),
-        music: (<>{view.sections.includes('music') && view.music.length > 0 && (
-        <section>
-          <h2>{labels.music}</h2>
-          {view.music.map((song) => (
-            <p key={`${song.title}-${song.artist}`}>
-              {song.title} · {song.artist}
-            </p>
-          ))}
-        </section>
-      )}</>),
-        links: (<>{view.sections.includes('links') && (view.links.length > 0 || view.pot) && (
-        <section>
-          <h2>{labels.links}</h2>
-          {view.links.map((link) => (
-            <p key={link.url}>
-              <a href={link.url}>{link.label}</a>
-            </p>
-          ))}
-          {view.pot && (
-            <p>
-              <a href={view.pot}>Cagnotte</a>
-            </p>
-          )}
-        </section>
-      )}</>),
-        rsvp: (<>{view.rsvp && (reply || preview) && (
-        <section>
-          <h2>Confirmation de présence</h2>
-          {view.greeting && <p>Bonjour {view.greeting}</p>}
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-            }}
-          >
-            <div className="site-rsvp">
-              <button type="button" className="btn primary" disabled={busy} onClick={() => void send('confirmed')}>
-                Je serai présent
-              </button>
-              <button type="button" className="btn" disabled={busy} onClick={() => void send('declined')}>
-                Je ne pourrai pas venir
-              </button>
+  const before: Record<string, ReactNode> = {
+    cover: (
+      <>
+        {view.sections.includes('cover') && view.cover && (
+          <header className={`site-cover ${view.cover.image || view.cover.fallback ? 'has-image' : ''}`}>
+            {(view.cover.image || view.cover.fallback) && <img src={view.cover.image || view.cover.fallback} alt="" />}
+            <div className="site-cover-copy">
+              {view.format && <p>{view.format}</p>}
+              <h1>{view.title}</h1>
+              <p>
+                {date}
+                {view.cover.venue ? ` · ${view.cover.venue}` : ''}
+              </p>
+              <p className="site-count">{countdown(view.date)}</p>
             </div>
-            {message && <p role="status">{message}</p>}
-          </form>
-        </section>
-      )}</>),
-        };
-        return <Fragment key={id}>{sections[id]}</Fragment>;
-      })}
+          </header>
+        )}
+      </>
+    ),
+    story: (
+      <>
+        {view.sections.includes('story') && view.story && (
+          <section>
+            <h2>{labels.story}</h2>
+            <p>{view.story}</p>
+          </section>
+        )}
+      </>
+    ),
+    program: (
+      <>
+        {view.sections.includes('program') && view.program.length > 0 && (
+          <section>
+            <h2>{labels.program}</h2>
+            {programList(view.program)}
+          </section>
+        )}
+      </>
+    ),
+    places: (
+      <>
+        {view.sections.includes('places') && view.places && Object.values(view.places).some(Boolean) && (
+          <section>
+            <h2>{labels.places}</h2>
+            {placesBlock(view.places)}
+          </section>
+        )}
+      </>
+    ),
+    practical: (
+      <>
+        {view.sections.includes('practical') && view.practical && (
+          <section>
+            <h2>{labels.practical}</h2>
+            <p>{view.practical}</p>
+          </section>
+        )}
+      </>
+    ),
+    stay: (
+      <>
+        {view.sections.includes('stay') && view.stay && (
+          <section>
+            <h2>{labels.stay}</h2>
+            <p>{view.stay}</p>
+          </section>
+        )}
+      </>
+    ),
+    gallery: (
+      <>
+        {view.sections.includes('gallery') && view.gallery.length > 0 && (
+          <section>
+            <h2>{labels.gallery}</h2>
+            <div className="site-gallery">
+              {view.gallery.map((src) => (
+                <img key={src.slice(0, 48)} src={src} alt="" />
+              ))}
+            </div>
+          </section>
+        )}
+      </>
+    ),
+    team: (
+      <>
+        {view.sections.includes('team') && view.team.length > 0 && (
+          <section>
+            <h2>{labels.team}</h2>
+            {view.team.map((person) => (
+              <p key={person.name}>
+                <b>{person.name}</b>
+                {person.role ? <span>{person.role}</span> : null}
+              </p>
+            ))}
+          </section>
+        )}
+      </>
+    ),
+    music: (
+      <>
+        {view.sections.includes('music') && view.music.length > 0 && (
+          <section>
+            <h2>Suggestions musicales</h2>
+            {musicList(view.music)}
+          </section>
+        )}
+      </>
+    ),
+    links: (
+      <>
+        {view.sections.includes('links') && (view.links.length > 0 || view.pot) && (
+          <section>
+            <h2>{labels.links}</h2>
+            {view.links.map((link) => (
+              <p key={link.url}>
+                <a href={link.url}>{link.label}</a>
+              </p>
+            ))}
+            {view.pot && (
+              <p>
+                <a href={view.pot}>Cagnotte</a>
+              </p>
+            )}
+          </section>
+        )}
+      </>
+    ),
+    rsvp: (
+      <>
+        {view.rsvp && (reply || preview) && (
+          <section>
+            <h2>Confirmation de présence</h2>
+            {view.greeting && <p>Bonjour {view.greeting}</p>}
+            <form
+              onSubmit={(event) => {
+                event.preventDefault();
+              }}
+            >
+              <div className="site-rsvp">
+                <button type="button" className="btn primary" disabled={busy} onClick={() => void send('confirmed')}>
+                  Je serai présent
+                </button>
+                <button type="button" className="btn" disabled={busy} onClick={() => void send('declined')}>
+                  Je ne pourrai pas venir
+                </button>
+              </div>
+              {message && <p role="status">{message}</p>}
+            </form>
+          </section>
+        )}
+      </>
+    ),
+  };
+  return (
+    <article className={`public-site tone-${view.tone} font-${view.titleFont} phase-${phase}`}>
+      {phase === 'day' ? (
+        <DayView view={view} />
+      ) : phase === 'after' ? (
+        <AfterView view={view} />
+      ) : (
+        view.sections.map((id) => <Fragment key={id}>{before[id]}</Fragment>)
+      )}
     </article>
   );
 }

@@ -171,5 +171,10 @@ test('the editor stays inside the event and the public page is separate', () => 
   assert.match(mainWorker, /['"]\/api\/site['"]:\s*site/);
   assert.match(editor, /hashToken/);
   assert.match(editor, /coverPublished/);
+  assert.match(editor, /Avant/);
+  assert.match(editor, /Jour J/);
+  assert.match(editor, /Après/);
+  assert.match(editor, /site-studio/);
+  assert.match(css, /grid-template-columns:minmax\(210px, 250px\)/);
   assert.doesNotMatch(editor, /invite=\$\{pass\.token\}/);
 });
