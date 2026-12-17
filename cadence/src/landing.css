@@ -879,7 +879,15 @@
   padding: 9px 0;
   border-top: 1px solid #ededeb;
 }
-.day-j-person > span {
+.day-j-person > .avatar {
+  flex: 0 0 var(--size);
+  width: var(--size);
+  height: var(--size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.day-j-person > span:not(.avatar) {
   min-width: 0;
   flex: 1;
   display: grid;
