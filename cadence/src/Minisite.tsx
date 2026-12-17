@@ -161,7 +161,9 @@ export function Minisite({
       </div>
       {problem && <p role="alert">{problem}</p>}
       {mode === 'edit' && (
-        <div className="site-edit">
+        <div className="site-studio">
+          <aside className="site-studio-sidebar" aria-label="Sections du mini-site">
+          <h3>Sections</h3>
           <div className="site-sections">
             {site.sections.map((section, index) => (
               <div key={section.id}>
@@ -189,6 +191,14 @@ export function Minisite({
               </div>
             ))}
           </div>
+          </aside>
+          <div className="site-studio-canvas">
+            <div className="site-modes"><button type="button" aria-pressed={frame === "desktop"} onClick={() => setFrame("desktop")}>Ordinateur</button><button type="button" aria-pressed={frame === "mobile"} onClick={() => setFrame("mobile")}>Mobile</button></div>
+            <div className={`site-frame ${frame}`}>{view && <SiteCanvas view={view} preview />}</div>
+          </div>
+          <div className="site-edit site-studio-settings">
+          <h3>Personnalisation</h3>
+          <details className="site-studio-moments"><summary>Moments visibles dans le programme</summary>
           <div className="site-sections">
             {plan.moments.map((moment) => (
               <div key={moment.id}>
@@ -197,6 +207,7 @@ export function Minisite({
               </div>
             ))}
           </div>
+          </details>
           <label>
             Présentation
             <textarea value={site.story} maxLength={2000} onChange={(event) => setSite({ ...site, story: event.target.value })} />
@@ -316,6 +327,7 @@ export function Minisite({
             Le titre, la date, le lieu, le programme, les prestataires autorisés et les réponses proviennent de
             l’événement. Les montants, contrats et coordonnées privées ne sont pas publiés.
           </p>
+          </div>
         </div>
       )}
       {mode === 'preview' && view && (
