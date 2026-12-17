@@ -525,21 +525,23 @@ function ShowcaseExperience() {
 
         {device === 'desktop' ? (
           <div className="device-stage desktop-stage">
-            <div className="desktop-frame">
-              <div className="desktop-chrome" aria-hidden="true">
-                <span className="chrome-dots"><i /><i /><i /></span>
-                <span className="chrome-brand">CADENCE <i /> ESPACE DE COORDINATION</span>
-                <span className="chrome-mark">{current.label}</span>
+            <div className="desktop-device">
+              <div className="desktop-frame">
+                <div className="desktop-chrome" aria-hidden="true">
+                  <span className="chrome-dots"><i /><i /><i /></span>
+                  <span className="chrome-brand">CADENCE <i /> ESPACE DE COORDINATION</span>
+                  <span className="chrome-mark">{current.label}</span>
+                </div>
+                <iframe
+                  key={`desktop-${feature}`}
+                  className="showcase-iframe desktop-iframe"
+                  src={`/?vitrine=${feature}`}
+                  title={`Aperçu Cadence — ${current.label}, ordinateur`}
+                  loading="lazy"
+                />
               </div>
-              <iframe
-                key={`desktop-${feature}`}
-                className="showcase-iframe desktop-iframe"
-                src={`/?vitrine=${feature}`}
-                title={`Aperçu Cadence — ${current.label}, ordinateur`}
-                loading="lazy"
-              />
+              <div className="desktop-base" aria-hidden="true"><span /></div>
             </div>
-            <div className="desktop-base" aria-hidden="true"><span /></div>
           </div>
         ) : (
           <div className="device-stage mobile-stage">

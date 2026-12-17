@@ -349,13 +349,26 @@
 .device-stage {
   display: flex;
   justify-content: center;
-  align-items: flex-end;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
 }
 .desktop-stage {
   padding: 8px 0 0;
 }
-.desktop-frame {
+.desktop-device {
+  display: flex;
+  flex: 0 1 1260px;
+  flex-direction: column;
+  align-items: center;
   width: min(100%, 1260px);
+  min-width: 0;
+  margin-inline: auto;
+}
+.desktop-frame {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow: hidden;
   border: 1px solid #c9c9c5;
   border-radius: 14px 14px 4px 4px;
@@ -410,8 +423,10 @@
 }
 .showcase-iframe {
   display: block;
+  max-width: 100%;
   border: 0;
   background: #fff;
+  pointer-events: none;
 }
 .desktop-iframe {
   width: 100%;
@@ -420,7 +435,9 @@
 }
 .desktop-base {
   position: relative;
+  flex: none;
   width: min(72%, 860px);
+  max-width: 100%;
   height: 17px;
   margin-inline: auto;
   border: 1px solid #c6c6c2;
@@ -440,12 +457,15 @@
   transform: translateX(-50%);
 }
 .mobile-stage {
-  min-height: 600px;
-  padding: 5px 0 12px;
+  min-height: 0;
+  padding: 8px 0 12px;
 }
 .phone-frame {
   position: relative;
   width: min(100%, 390px);
+  max-width: 100%;
+  margin-inline: auto;
+  overflow: hidden;
   padding: 32px 8px 25px;
   border: 1px solid #383936;
   border-radius: 39px;
@@ -676,8 +696,10 @@
 
 /* The embedded screen is a separate, local-only view of the real product components. */
 .showcase-route {
-  min-height: 100dvh;
-  overflow-x: clip;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
   color: var(--ink);
   background: var(--surface);
 }
@@ -1160,6 +1182,7 @@
     font-size: 10px;
   }
   .desktop-stage {
+    width: calc(100% + 16px);
     margin-inline: -8px;
   }
   .desktop-frame {
