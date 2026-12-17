@@ -53,6 +53,7 @@ import { useMusic } from './music';
 export type EditorProps = Controls & {
   modal: Modal;
   formats: Format[];
+  initialFormatId?: string;
   close: () => void;
   create: (p: Plan) => Promise<boolean>;
   remove: () => Promise<boolean>;
@@ -536,11 +537,12 @@ function TrackForm(props: EditorProps & { item: Track }) {
   );
 }
 function EventForm(props: EditorProps & { action: 'create' | 'duplicate' | 'edit' }) {
-  const { close, create, commit, plan, action, error, formats } = props;
+  const { close, create, commit, plan, action, error, formats, initialFormatId } = props;
   const fresh = action === 'create';
   const editing = action === 'edit';
-  const [format, setFormat] = useState(fresh ? formats[0] : formats.find((f) => f.id === plan.format_id)!);
-  const [stage, setStage] = useState(fresh);
+  const suggestedFormat = formats.find((format) => format.id === initialFormatId);
+  const [format, setFormat] = useState(fresh ? suggestedFormat || formats[0] : formats.find((f) => f.id === plan.format_id)!);
+  const [stage, setStage] = useState(fresh && !suggestedFormat);
   const [title, setTitle] = useState(fresh ? '' : editing ? plan.title : plan.title + ' (copie)');
   const [date, setDate] = useState(fresh ? '' : plan.date);
   const [venue, setVenue] = useState(fresh ? '' : plan.venue);

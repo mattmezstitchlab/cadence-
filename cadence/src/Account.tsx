@@ -6,6 +6,8 @@ import { getLocal } from './model';
 import { browserAuth, claimLegacy } from './session';
 import { Logo } from './ui';
 import { Landing } from './Landing';
+import { publicFormats } from './catalog';
+import { accountHref, postAuthHref, validEventIntent } from './landing-routing.js';
 
 type Mode = 'connexion' | 'inscription' | 'recuperation';
 
@@ -65,6 +67,7 @@ export function Authenticated({ children }: { children: ReactNode }) {
         <p>Chargement du planning…</p>
       </main>
     );
+  if (!session && !accountPage) return <Landing />;
   if (!session && problem)
     return (
       <main className="app-state">
@@ -72,13 +75,18 @@ export function Authenticated({ children }: { children: ReactNode }) {
         <p role="alert">{problem}</p>
       </main>
     );
-  if (!session && !accountPage) return <Landing />;
   if (!session || accountPage) return <Account session={session} />;
   if (home) return <Landing />;
   return children;
 }
 
 function Account({ session }: { session: Session | null }) {
+  const eventIntent = validEventIntent(
+    new URLSearchParams(window.location.search).get('event'),
+    publicFormats.map((format) => format.id),
+  );
+  const accountReturn = accountHref(eventIntent);
+  const workspaceReturn = postAuthHref(eventIntent);
   const [mode, setMode] = useState<Mode>(
     new URLSearchParams(window.location.search).get('intent') === 'inscription' ? 'inscription' : 'connexion',
   );
@@ -101,7 +109,7 @@ function Account({ session }: { session: Session | null }) {
         setNotice('Mot de passe mis à jour.');
       } else if (mode === 'recuperation') {
         const { error } = await client.auth.resetPasswordForEmail(email, {
-          redirectTo: `${location.origin}/?compte`,
+          redirectTo: `${location.origin}${accountReturn}`,
         });
         if (error) throw error;
         setNotice('Si ce compte existe, un message de récupération vient d’être envoyé.');
@@ -109,15 +117,15 @@ function Account({ session }: { session: Session | null }) {
         const { data, error } = await client.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: `${location.origin}/?compte` },
+          options: { emailRedirectTo: `${location.origin}${workspaceReturn}` },
         });
         if (error) throw error;
         if (!data.session) setNotice('Compte créé. Confirmez l’adresse reçue par e-mail avant de vous connecter.');
-        else window.location.assign('/');
+        else window.location.assign(workspaceReturn);
       } else {
         const { error } = await client.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        window.location.assign('/');
+        window.location.assign(workspaceReturn);
       }
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'Action impossible.');
@@ -174,7 +182,7 @@ function Account({ session }: { session: Session | null }) {
           >
             Se déconnecter
           </button>
-          <a className="accent" href="/">
+          <a className="accent" href={workspaceReturn}>
             Retour au planning
           </a>
         </>

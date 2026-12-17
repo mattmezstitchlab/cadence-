@@ -3,61 +3,61 @@ export const publicFormats = [
     "id": "mariage",
     "name": "Mariage",
     "icon": "rings",
-    "cover": "/images/mariage.webp"
+    "cover": "/images/event-mariage.jpg"
   },
   {
     "id": "anniversaire",
     "name": "Anniversaire",
     "icon": "cake",
-    "cover": "/images/fete.webp"
+    "cover": "/images/event-anniversaire.jpg"
   },
   {
     "id": "prive",
     "name": "Réception privée",
     "icon": "wine",
-    "cover": "/images/table.webp"
+    "cover": "/images/event-prive.jpg"
   },
   {
     "id": "bapteme",
     "name": "Baptême",
     "icon": "hand",
-    "cover": "/images/table.webp"
+    "cover": "/images/event-bapteme.jpg"
   },
   {
     "id": "seminaire",
     "name": "Séminaire",
     "icon": "stage",
-    "cover": "/images/seminaire.webp"
+    "cover": "/images/event-seminaire.jpg"
   },
   {
     "id": "entreprise",
     "name": "Soirée d’entreprise",
     "icon": "bag",
-    "cover": "/images/fete.webp"
+    "cover": "/images/event-entreprise.jpg"
   },
   {
     "id": "concert",
     "name": "Concert",
     "icon": "music",
-    "cover": "/images/scene.webp"
+    "cover": "/images/event-concert.jpg"
   },
   {
     "id": "festival",
     "name": "Festival",
     "icon": "tent",
-    "cover": "/images/scene.webp"
+    "cover": "/images/event-festival.jpg"
   },
   {
     "id": "inauguration",
     "name": "Inauguration",
     "icon": "monument",
-    "cover": "/images/seminaire.webp"
+    "cover": "/images/event-inauguration.jpg"
   },
   {
     "id": "vernissage",
     "name": "Vernissage",
     "icon": "art",
-    "cover": "/images/table.webp"
+    "cover": "/images/event-vernissage.jpg"
   },
   {
     "id": "sport",
@@ -69,6 +69,6 @@ export const publicFormats = [
     "id": "libre",
     "name": "Sur mesure",
     "icon": "sparkles",
-    "cover": "/images/fete.webp"
+    "cover": "/images/table.webp"
   }
 ] as const;

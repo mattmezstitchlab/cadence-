@@ -64,13 +64,18 @@ export function Logo() {
   return (
     <span className="wordmark">
       <svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-        <g stroke="currentColor" strokeWidth="2.7">
+        <g stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
           {Array.from({ length: 6 }, (_, i) => (
-            <path key={i} d="M20 20C7 8.2 15 2.1 20 2.1S33 8.2 20 20Z" transform={`rotate(${i * 60} 20 20)`} />
+            <path
+              key={i}
+              d="M20 20C12.4 13.1 12.9 7.1 16.5 4.7 18.6 3.3 21.4 3.3 23.5 4.7 27.1 7.1 27.6 13.1 20 20Z"
+              transform={`rotate(${i * 60} 20 20)`}
+            />
           ))}
         </g>
+        <circle cx="20" cy="20" r="1.25" fill="currentColor" />
       </svg>
-      Cadence
+      CADENCE
     </span>
   );
 }
