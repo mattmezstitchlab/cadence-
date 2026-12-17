@@ -1,0 +1,325 @@
+import { useEffect, useState } from 'react';
+import type { Format, Plan } from './model';
+import { request } from './model';
+import type { SiteConfig } from './management';
+import type { Commit } from './model';
+import { cachedPhoto, rememberPhoto, watchPhotos } from './faces';
+import { useMusic } from './music';
+import { defaultSite, projectSite, sanitizeSite } from '../server/site.js';
+import { SiteCanvas, type SiteViewData } from './SiteView';
+
+const names: Record<string, string> = {
+  cover: 'Couverture',
+  story: 'Présentation',
+  program: 'Programme',
+  places: 'Lieux et itinéraires',
+  rsvp: 'Confirmation de présence',
+  practical: 'Informations pratiques',
+  stay: 'Hébergements et transports',
+  gallery: 'Galerie',
+  team: 'Équipe et prestataires',
+  music: 'Suggestions musicales',
+  links: 'Liens utiles',
+};
+
+async function readFile(file: File) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || !file.size || file.size > 1500000)
+    throw new Error('Choisissez une image JPEG, PNG ou WebP de 1,5 Mo maximum.');
+  const base64 = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1] || '');
+    reader.onerror = () => reject(new Error('Fichier illisible.'));
+    reader.readAsDataURL(file);
+  });
+  return { base64, type: file.type, name: file.name };
+}
+
+export function Minisite({
+  plan,
+  format,
+  commit,
+  saving,
+}: {
+  plan: Plan;
+  format: Format;
+  commit: Commit;
+  saving: boolean;
+}) {
+  const music = useMusic();
+  const [site, setSite] = useState<SiteConfig>(
+    () => (sanitizeSite(plan.book.site) || defaultSite(plan.format_id)) as SiteConfig,
+  );
+  const [docs, setDocs] = useState(plan.book.docs);
+  const [mode, setMode] = useState<'edit' | 'preview' | 'share'>('edit');
+  const [frame, setFrame] = useState<'desktop' | 'mobile'>('desktop');
+  const [problem, setProblem] = useState('');
+  const [, refresh] = useState(0);
+  useEffect(() => watchPhotos(() => refresh((value) => value + 1)), []);
+  useEffect(() => {
+    for (const id of [site.cover, ...site.gallery]) {
+      if (!id || cachedPhoto(id)) continue;
+      request<{ base64: string }>(`documents?eventId=${encodeURIComponent(plan.id)}&id=${encodeURIComponent(id)}`)
+        .then((file) => rememberPhoto(id, file.base64))
+        .catch(() => {});
+    }
+  }, [plan.id, site.cover, site.gallery]);
+  const images: Record<string, string> = {};
+  for (const id of [site.cover, ...site.gallery]) {
+    const src = id ? cachedPhoto(id) : '';
+    if (src) images[id] = src;
+  }
+  const songs = [...(music?.byMoment.values() || [])].flat();
+  const view = projectSite(
+    { ...plan, book: { ...plan.book, site, docs } },
+    { formatName: format.name, cover: format.cover, songs, images },
+    true,
+  ) as SiteViewData | null;
+  function move(index: number, direction: number) {
+    const next = site.sections.slice();
+    const target = index + direction;
+    if (target < 0 || target >= next.length) return;
+    const current = next[index];
+    next[index] = next[target];
+    next[target] = current;
+    setSite({ ...site, sections: next });
+  }
+  async function upload(file: File, assign: (id: string) => void) {
+    setProblem('');
+    try {
+      const image = await readFile(file);
+      const ref = await request<{ id: string; name: string; type: string; size: number }>('documents', 'POST', {
+        eventId: plan.id,
+        base64: image.base64,
+        name: image.name,
+        type: image.type,
+      });
+      rememberPhoto(ref.id, image.base64);
+      setDocs((current) => [...current, { ...ref, kind: 'Autre', essential: false }]);
+      assign(ref.id);
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : 'Import impossible.');
+    }
+  }
+  async function save() {
+    const clean = sanitizeSite(site) as SiteConfig | null;
+    if (!clean) {
+      setProblem('Vérifiez les textes et les liens HTTPS du mini-site.');
+      return;
+    }
+    setProblem('');
+    const ok = await commit({ ...plan, book: { ...plan.book, site: clean, docs } }, 'Mini-site enregistré');
+    if (!ok) setProblem('Enregistrement impossible.');
+  }
+  return (
+    <section className="site-editor">
+      <div className="site-modes" role="tablist" aria-label="Mini-site">
+        {(
+          [
+            ['edit', 'Modifier'],
+            ['preview', 'Aperçu'],
+            ['share', 'Partager'],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>
+            {label}
+          </button>
+        ))}
+        <button type="button" className="btn primary" disabled={saving} onClick={() => void save()}>
+          Enregistrer
+        </button>
+      </div>
+      {problem && <p role="alert">{problem}</p>}
+      {mode === 'edit' && (
+        <div className="site-edit">
+          <div className="site-sections">
+            {site.sections.map((section, index) => (
+              <div key={section.id}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={section.visible}
+                    onChange={(event) =>
+                      setSite({
+                        ...site,
+                        sections: site.sections.map((item) =>
+                          item.id === section.id ? { ...item, visible: event.target.checked } : item,
+                        ),
+                      })
+                    }
+                  />
+                  {names[section.id]}
+                </label>
+                <button type="button" aria-label={`Monter ${names[section.id]}`} onClick={() => move(index, -1)}>
+                  ↑
+                </button>
+                <button type="button" aria-label={`Descendre ${names[section.id]}`} onClick={() => move(index, 1)}>
+                  ↓
+                </button>
+              </div>
+            ))}
+          </div>
+          <label>
+            Présentation
+            <textarea value={site.story} maxLength={2000} onChange={(event) => setSite({ ...site, story: event.target.value })} />
+          </label>
+          <label>
+            Informations pratiques
+            <textarea
+              value={site.practical}
+              maxLength={2000}
+              onChange={(event) => setSite({ ...site, practical: event.target.value })}
+            />
+          </label>
+          <label>
+            Hébergements et transports
+            <textarea value={site.stay} maxLength={2000} onChange={(event) => setSite({ ...site, stay: event.target.value })} />
+          </label>
+          <label>
+            Typographie des titres
+            <select
+              value={site.titleFont}
+              onChange={(event) => setSite({ ...site, titleFont: event.target.value as SiteConfig['titleFont'] })}
+            >
+              <option value="serif">Playfair Display</option>
+              <option value="sans">DM Sans</option>
+            </select>
+          </label>
+          <label>
+            Couleur
+            <select value={site.tone} onChange={(event) => setSite({ ...site, tone: event.target.value as SiteConfig['tone'] })}>
+              <option value="paper">Blanc</option>
+              <option value="ink">Noir</option>
+            </select>
+          </label>
+          <label className="btn slim file-pick">
+            Photo de couverture
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void upload(file, (cover) => setSite((current) => ({ ...current, cover })));
+                event.target.value = '';
+              }}
+            />
+          </label>
+          <label className="btn slim file-pick">
+            Ajouter à la galerie
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file)
+                  void upload(file, (id) =>
+                    setSite((current) => ({ ...current, gallery: [...current.gallery, id].slice(0, 8) })),
+                  );
+                event.target.value = '';
+              }}
+            />
+          </label>
+          <label>
+            Cagnotte externe
+            <input
+              value={site.pot}
+              placeholder="https://"
+              onChange={(event) => setSite({ ...site, pot: event.target.value })}
+            />
+          </label>
+          {site.links.map((link, index) => (
+            <div className="site-link" key={`${link.url}-${index}`}>
+              <input
+                value={link.label}
+                aria-label="Nom du lien"
+                onChange={(event) =>
+                  setSite({
+                    ...site,
+                    links: site.links.map((item, position) =>
+                      position === index ? { ...item, label: event.target.value } : item,
+                    ),
+                  })
+                }
+              />
+              <input
+                value={link.url}
+                aria-label="Adresse HTTPS"
+                onChange={(event) =>
+                  setSite({
+                    ...site,
+                    links: site.links.map((item, position) =>
+                      position === index ? { ...item, url: event.target.value } : item,
+                    ),
+                  })
+                }
+              />
+              <button
+                type="button"
+                onClick={() => setSite({ ...site, links: site.links.filter((_, position) => position !== index) })}
+              >
+                Retirer
+              </button>
+            </div>
+          ))}
+          {site.links.length < 6 && (
+            <button type="button" className="btn" onClick={() => setSite({ ...site, links: [...site.links, { label: '', url: 'https://' }] })}>
+              Lien utile
+            </button>
+          )}
+          <p className="form-note">
+            Le titre, la date, le lieu, le programme, les prestataires autorisés et les réponses proviennent de
+            l’événement. Les montants, contrats et coordonnées privées ne sont pas publiés.
+          </p>
+        </div>
+      )}
+      {mode === 'preview' && view && (
+        <div className="site-preview">
+          <div className="site-modes">
+            <button type="button" aria-pressed={frame === 'desktop'} onClick={() => setFrame('desktop')}>
+              Ordinateur
+            </button>
+            <button type="button" aria-pressed={frame === 'mobile'} onClick={() => setFrame('mobile')}>
+              Mobile
+            </button>
+          </div>
+          <div className={`site-frame ${frame}`}>
+            <SiteCanvas view={view} preview />
+          </div>
+        </div>
+      )}
+      {mode === 'share' && (
+        <div className="site-share">
+          <label>
+            <input
+              type="radio"
+              name="site-access"
+              checked={site.access === 'private'}
+              onChange={() => setSite({ ...site, access: 'private' })}
+            />
+            Privé
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="site-access"
+              checked={site.access === 'link'}
+              onChange={() => setSite({ ...site, access: 'link', key: site.key || crypto.randomUUID() })}
+            />
+            Lien individuel
+          </label>
+          {site.access === 'link' && site.key && (
+            <p>
+              <input readOnly value={`${location.origin}/?site=${site.key}`} />
+            </p>
+          )}
+          <button type="button" className="btn" onClick={() => setSite({ ...site, access: 'private', key: null })}>
+            Révoquer le lien
+          </button>
+          <p className="form-note">
+            L’espace organisateur reste protégé par Cloudflare Access. Ce lien ne publie pas le mini-site sur
+            l’adresse actuelle : il sera servi plus tard sur un nom d’hôte distinct, sans ouvrir les données privées.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}

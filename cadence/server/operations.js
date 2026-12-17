@@ -3,6 +3,7 @@ import supabase from '../api/db-client.js';
 import { account } from './identity.js';
 import { accessLive } from './links.js';
 import { charge } from './quota.js';
+import { sanitizeSite } from './site.js';
 
 export const idOK = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(s);
 export const text = (s, max = 240) => typeof s === 'string' && s.length <= max;
@@ -289,6 +290,11 @@ export async function prepareUpdate(previous, plan, book) {
       Array.isArray(b.journal),
     'Vérifiez les catégories et les montants du budget.',
   );
+  if (b.site !== undefined) {
+    const site = sanitizeSite(b.site);
+    requireThat(site, 'Vérifiez le mini-site.');
+    b.site = site;
+  }
   for (const p of plan.providers) {
     requireThat(
       docList(p.docs || []) &&

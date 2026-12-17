@@ -46,7 +46,7 @@ export type Plan = {
   share_key: string | null;
   revision: number;
 };
-export type Tab = 'planning' | 'prestataires' | 'invites' | 'budget' | 'taches';
+export type Tab = 'planning' | 'prestataires' | 'invites' | 'budget' | 'taches' | 'site';
 export type Modal =
   | { kind: 'moment'; value: Moment; library?: boolean }
   | { kind: 'track'; value: Track }
@@ -92,6 +92,7 @@ export const accessParam = teamKey
   ? `equipe=${encodeURIComponent(teamKey)}`
   : `eventId=${encodeURIComponent(dayKey)}`;
 export const linkKey = params.get('partage') || '';
+export const siteKey = params.get('site') || '';
 export const musicAccess = params.has('musique')
   ? `invite=${encodeURIComponent(params.get('musique') || '')}`
   : params.has('dj')

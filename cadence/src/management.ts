@@ -49,6 +49,20 @@ export type Line = {
   docs: Doc[];
 };
 export type Contact = { id: string; name: string; role: string; phone: string; shared: boolean };
+export type SiteConfig = {
+  key: string | null;
+  access: 'private' | 'link';
+  sections: { id: string; visible: boolean }[];
+  story: string;
+  practical: string;
+  stay: string;
+  links: { label: string; url: string }[];
+  pot: string;
+  cover: string;
+  gallery: string[];
+  titleFont: 'serif' | 'sans';
+  tone: 'ink' | 'paper';
+};
 export type Book = {
   currency: string;
   categories: Category[];
@@ -61,6 +75,7 @@ export type Book = {
   journal: Audit[];
   assignments: { id: string; name: string }[];
   waiting: { id: string; name: string; at: string }[];
+  site?: SiteConfig;
 };
 export type VendorInfo = Partial<
   Record<

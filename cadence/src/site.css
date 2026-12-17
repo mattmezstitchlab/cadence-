@@ -1,0 +1,171 @@
+.site-editor,
+.public-site {
+  color: var(--ink);
+  font-family: 'DM Sans Variable', sans-serif;
+}
+.site-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 18px;
+}
+.site-modes button {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: white;
+}
+.site-modes button[aria-pressed='true'] {
+  background: var(--ink);
+  color: white;
+  border-color: var(--ink);
+}
+.site-edit,
+.site-share {
+  display: grid;
+  gap: 14px;
+  max-width: 760px;
+}
+.site-edit label,
+.site-share label,
+.public-site label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.site-edit textarea,
+.site-edit input,
+.site-edit select,
+.site-share input,
+.public-site input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: white;
+  color: var(--ink);
+}
+.site-edit textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+.site-sections {
+  display: grid;
+  gap: 8px;
+}
+.site-sections > div,
+.site-link,
+.site-rsvp {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.site-sections label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+.site-sections button,
+.site-link button {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: white;
+}
+.site-link button {
+  width: auto;
+  padding: 0 10px;
+}
+.site-preview {
+  min-width: 0;
+}
+.site-frame {
+  width: min(100%, 1040px);
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.site-frame.mobile {
+  width: min(100%, 390px);
+}
+.public-site {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 28px 20px 64px;
+}
+.public-site.tone-ink {
+  background: #111116;
+  color: white;
+  max-width: none;
+  min-height: 100vh;
+}
+.public-site.tone-ink a {
+  color: white;
+}
+.public-site.font-serif h1,
+.public-site.font-serif h2 {
+  font-family: 'Playfair Display Variable', Georgia, serif;
+}
+.public-site h1 {
+  font-size: clamp(40px, 6vw, 72px);
+  line-height: 0.95;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  margin: 8px 0;
+}
+.public-site h2 {
+  font-size: 28px;
+  font-weight: 500;
+  margin: 0 0 10px;
+}
+.public-site section {
+  padding-top: 28px;
+}
+.site-cover img,
+.site-gallery img {
+  width: 100%;
+  max-height: 460px;
+  object-fit: cover;
+  border-radius: 16px;
+}
+.site-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+}
+.site-count {
+  font-variant-numeric: tabular-nums;
+}
+.public-site p {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.public-site p b,
+.public-site p span {
+  display: block;
+}
+.public-site-status {
+  padding: 48px 20px;
+  text-align: center;
+}
+@media (max-width: 735px) {
+  .nav-tabs {
+    overflow-x: auto;
+  }
+  .public-site {
+    padding-inline: 16px;
+  }
+  .public-site h1 {
+    font-size: 42px;
+  }
+  .site-link,
+  .site-rsvp {
+    flex-wrap: wrap;
+  }
+}

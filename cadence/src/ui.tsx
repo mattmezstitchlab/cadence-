@@ -47,6 +47,7 @@ import {
   X,
   Copy,
   CalendarPlus,
+  Globe,
   HandHeart,
   Trophy,
   Headphones,
@@ -620,6 +621,7 @@ export function Header({
             {nav('invites', 'Invités', UserRoundCheck)}
             {nav('budget', 'Budget', Wallet)}
             {nav('taches', 'Tâches', ListChecks)}
+            {nav('site', 'Mini-site', Globe)}
           </nav>
         )}
         <div className="header-actions">

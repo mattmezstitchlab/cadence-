@@ -1,0 +1,254 @@
+import { useEffect, useState } from 'react';
+import { siteKey } from './model';
+import './site.css';
+
+export type SiteViewData = {
+  title: string;
+  date: string;
+  format: string;
+  tone: 'ink' | 'paper';
+  titleFont: 'serif' | 'sans';
+  sections: string[];
+  cover: { image: string; fallback: string; venue: string } | null;
+  story: string;
+  program: { name: string; day: number; start: string; end: string; place: string }[];
+  places: { venue: string; address: string; routes: string; parking: string } | null;
+  practical: string;
+  stay: string;
+  gallery: string[];
+  team: { name: string; role: string }[];
+  music: { title: string; artist: string }[];
+  links: { label: string; url: string }[];
+  pot: string;
+  rsvp: boolean;
+};
+
+const labels: Record<string, string> = {
+  story: 'Présentation',
+  program: 'Programme',
+  places: 'Lieux et itinéraires',
+  practical: 'Informations pratiques',
+  stay: 'Hébergements et transports',
+  gallery: 'Galerie',
+  team: 'Équipe et prestataires',
+  music: 'Suggestions musicales',
+  links: 'Liens utiles',
+};
+
+function dayLabel(day: number) {
+  if (day === 0) return 'Jour J';
+  if (day === -1) return 'La veille';
+  if (day === 1) return 'Le lendemain';
+  return day > 0 ? `J+${day}` : `J${day}`;
+}
+
+function countdown(date: string) {
+  const target = Date.parse(`${date}T00:00:00`);
+  if (!Number.isFinite(target)) return '';
+  const days = Math.ceil((target - Date.now()) / 86400000);
+  if (days > 1) return `Dans ${days} jours`;
+  if (days === 1) return 'Demain';
+  if (days === 0) return 'Aujourd’hui';
+  return 'L’événement a eu lieu';
+}
+
+export function SiteCanvas({
+  view,
+  reply,
+  preview = false,
+}: {
+  view: SiteViewData;
+  reply?: (name: string, status: 'confirmed' | 'declined') => Promise<void>;
+  preview?: boolean;
+}) {
+  const [name, setName] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const date = view.date
+    ? new Date(`${view.date}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+    : '';
+  async function send(status: 'confirmed' | 'declined') {
+    if (!name.trim() || busy) return;
+    if (preview || !reply) {
+      setMessage('Aperçu seulement. Le lien publié enregistre la réponse dans la liste des invités.');
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    try {
+      await reply(name.trim(), status);
+      setMessage('Votre réponse est enregistrée dans la liste des invités.');
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Réponse impossible.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <article className={`public-site tone-${view.tone} font-${view.titleFont}`}>
+      {view.sections.includes('cover') && view.cover && (
+        <header className="site-cover">
+          {(view.cover.image || view.cover.fallback) && (
+            <img src={view.cover.image || view.cover.fallback} alt="" />
+          )}
+          <div>
+            {view.format && <p>{view.format}</p>}
+            <h1>{view.title}</h1>
+            <p>
+              {date}
+              {view.cover.venue ? ` · ${view.cover.venue}` : ''}
+            </p>
+            <p className="site-count">{countdown(view.date)}</p>
+          </div>
+        </header>
+      )}
+      {view.sections.includes('story') && view.story && (
+        <section>
+          <h2>{labels.story}</h2>
+          <p>{view.story}</p>
+        </section>
+      )}
+      {view.sections.includes('program') && (
+        <section>
+          <h2>{labels.program}</h2>
+          {view.program.map((moment) => (
+            <p key={`${moment.day}-${moment.start}-${moment.name}`}>
+              <b>
+                {dayLabel(moment.day)} · {moment.start}–{moment.end}
+              </b>
+              <span>
+                {moment.name}
+                {moment.place ? ` · ${moment.place}` : ''}
+              </span>
+            </p>
+          ))}
+        </section>
+      )}
+      {view.sections.includes('places') && view.places && (
+        <section>
+          <h2>{labels.places}</h2>
+          {view.places.venue && <p>{view.places.venue}</p>}
+          {view.places.address && <p>{view.places.address}</p>}
+          {view.places.routes && <p>{view.places.routes}</p>}
+          {view.places.parking && <p>{view.places.parking}</p>}
+        </section>
+      )}
+      {view.sections.includes('practical') && view.practical && (
+        <section>
+          <h2>{labels.practical}</h2>
+          <p>{view.practical}</p>
+        </section>
+      )}
+      {view.sections.includes('stay') && view.stay && (
+        <section>
+          <h2>{labels.stay}</h2>
+          <p>{view.stay}</p>
+        </section>
+      )}
+      {view.sections.includes('gallery') && view.gallery.length > 0 && (
+        <section>
+          <h2>{labels.gallery}</h2>
+          <div className="site-gallery">
+            {view.gallery.map((src) => (
+              <img key={src.slice(0, 48)} src={src} alt="" />
+            ))}
+          </div>
+        </section>
+      )}
+      {view.sections.includes('team') && (
+        <section>
+          <h2>{labels.team}</h2>
+          {view.team.map((person) => (
+            <p key={person.name}>
+              <b>{person.name}</b>
+              {person.role ? <span>{person.role}</span> : null}
+            </p>
+          ))}
+        </section>
+      )}
+      {view.sections.includes('music') && (
+        <section>
+          <h2>{labels.music}</h2>
+          {view.music.map((song) => (
+            <p key={`${song.title}-${song.artist}`}>
+              {song.title} · {song.artist}
+            </p>
+          ))}
+        </section>
+      )}
+      {view.sections.includes('links') && (
+        <section>
+          <h2>{labels.links}</h2>
+          {view.links.map((link) => (
+            <p key={link.url}>
+              <a href={link.url}>{link.label}</a>
+            </p>
+          ))}
+          {view.pot && (
+            <p>
+              <a href={view.pot}>Cagnotte</a>
+            </p>
+          )}
+        </section>
+      )}
+      {view.rsvp && (reply || preview) && (
+        <section>
+          <h2>Confirmation de présence</h2>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+            }}
+          >
+            <label>
+              Nom
+              <input value={name} maxLength={160} onChange={(event) => setName(event.target.value)} />
+            </label>
+            <div className="site-rsvp">
+              <button type="button" className="btn primary" disabled={busy || !name.trim()} onClick={() => void send('confirmed')}>
+                J’accepte
+              </button>
+              <button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => void send('declined')}>
+                Je refuse
+              </button>
+            </div>
+            {message && <p role="status">{message}</p>}
+          </form>
+        </section>
+      )}
+    </article>
+  );
+}
+
+export function PublicSite() {
+  const [view, setView] = useState<SiteViewData | null>();
+  const [problem, setProblem] = useState('');
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/site?key=${encodeURIComponent(siteKey)}`)
+      .then(async (response) => {
+        const body = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(body?.error || 'Mini-site introuvable.');
+        if (live) setView(body);
+      })
+      .catch((error: unknown) => {
+        if (!live) return;
+        setProblem(error instanceof Error ? error.message : 'Mini-site introuvable.');
+        setView(null);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  async function reply(name: string, status: 'confirmed' | 'declined') {
+    const response = await fetch('/api/site', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: siteKey, name, status }),
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body?.ok) throw new Error(body?.error || 'Réponse impossible.');
+  }
+  if (problem) return <p className="public-site-status" role="alert">{problem}</p>;
+  if (!view) return <p className="public-site-status">Chargement du mini-site…</p>;
+  return <SiteCanvas view={view} reply={reply} />;
+}

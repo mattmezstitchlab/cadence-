@@ -84,6 +84,7 @@ test('API routes stay JSON and are not the application shell', async () => {
     '/api/formats',
     '/api/guests',
     '/api/music',
+    '/api/site',
   ]);
   const missing = apiResponse(404, 'Introuvable.');
   assert.equal(missing.status, 404);
