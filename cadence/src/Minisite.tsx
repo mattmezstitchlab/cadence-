@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Format, Plan } from './model';
 import { request } from './model';
 import type { Guest, SiteConfig } from './management';
@@ -62,6 +62,11 @@ export function Minisite({
   );
   const [docs, setDocs] = useState(plan.book.docs);
   const [mode, setMode] = useState<'edit' | 'preview' | 'share'>('edit');
+  const previewDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = previewDialog.current;
+    if (mode === 'preview' && dialog && !dialog.open) dialog.showModal();
+  }, [mode]);
   const [frame, setFrame] = useState<'desktop' | 'mobile'>('desktop');
   const [selected, setSelected] = useState('cover');
   const [dragged, setDragged] = useState<string | null>(null);
@@ -350,9 +355,12 @@ export function Minisite({
           </div>
         </div>
       )}
-      {mode === 'preview' && view && (
+      {mode === 'preview' && (
+        <dialog ref={previewDialog} aria-label="Aperçu invité" onCancel={(event) => { event.preventDefault(); setMode('edit'); }} style={{ position: 'fixed', inset: 0, width: '100%', maxWidth: 'none', height: '100%', maxHeight: 'none', margin: 0, padding: 0, border: 0, background: '#f5f5f5', color: '#171717', overflow: 'auto' }}>
         <div className="site-preview">
-          <div className="site-modes">
+          <div className="site-modes" style={{ position: 'sticky', top: 0, zIndex: 10, background: 'white', padding: 16, marginBottom: 16 }}>
+            <button type="button" onClick={() => setMode('edit')}>← Retour à l’éditeur</button>
+            <span>Aperçu invité · non publié</span>
             <button type="button" aria-pressed={frame === 'desktop'} onClick={() => setFrame('desktop')}>
               Ordinateur
             </button>
@@ -361,9 +369,10 @@ export function Minisite({
             </button>
           </div>
           <div className={`site-frame ${frame}`}>
-            <SiteCanvas view={view} preview />
+            {view ? <SiteCanvas view={view} preview /> : <p role="alert" className="public-site-status">Aperçu indisponible. Vérifiez les paramètres du mini-site.</p>}
           </div>
         </div>
+        </dialog>
       )}
       {mode === 'share' && (
         <div className="site-share">
