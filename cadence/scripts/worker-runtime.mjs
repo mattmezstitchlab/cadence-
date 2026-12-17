@@ -66,7 +66,9 @@ function start(args) {
     cwd: new URL('.', root),
     env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' },
     stdio: ['ignore', 'pipe', 'pipe'],
+    detached: process.platform !== 'win32',
   });
+  const closed = new Promise((resolve) => child.once('close', resolve));
   let log = '';
   child.stdout.on('data', (chunk) => { log += chunk; });
   child.stderr.on('data', (chunk) => { log += chunk; });
@@ -85,11 +87,27 @@ function start(args) {
       reject(new Error(`wrangler exited ${code}\n${log.slice(-2000)}`));
     });
   });
-  return { child, ready, log: () => log };
+  return { child, closed, ready, log: () => log };
 }
-async function stop(child) {
-  child.kill('SIGTERM');
-  await new Promise((resolve) => child.once('exit', resolve));
+function signalTree(child, signal) {
+  if (process.platform === 'win32') {
+    child.kill(signal);
+    return;
+  }
+  try {
+    process.kill(-child.pid, signal);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
+}
+async function stop({ child, closed }) {
+  const force = setTimeout(() => signalTree(child, 'SIGKILL'), 5000);
+  try {
+    signalTree(child, 'SIGTERM');
+    await closed;
+  } finally {
+    clearTimeout(force);
+  }
 }
 async function json(url, options) {
   const response = await fetch(url, options);
@@ -235,7 +253,7 @@ try {
   check('lost day revision is JSON 409', seat.status === 409 && seat.type.includes('json'), JSON.stringify(seat.body));
   console.log('upload body', JSON.stringify(debug.body));
 } finally {
-  await stop(harness.child);
+  await stop(harness);
 }
 
 if (failures.length) {
@@ -268,7 +286,7 @@ try {
   });
   check('unconfigured API error is JSON 500', broken.status === 500 && broken.type.includes('json') && !String(broken.text).includes('<html'), JSON.stringify(broken.body));
 } finally {
-  await stop(app.child);
+  await stop(app);
 }
 
 if (failures.length) {
