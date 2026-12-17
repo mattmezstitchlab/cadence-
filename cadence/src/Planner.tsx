@@ -46,7 +46,8 @@ import {
   time,
   trackOf,
 } from './model';
-import { Avatar, Empty, IconButton, Popover, SavedState } from './ui';
+import { linkedPeople } from './faces';
+import { Avatar, Empty, FaceStack, IconButton, Popover, SavedState } from './ui';
 import { useMusic } from './music';
 import RetroTimeline, { DayTasks } from './RetroTimeline';
 import Timeline from './Timeline';
@@ -62,57 +63,69 @@ type Props = Controls & {
   setProviderFilter: (s: string) => void;
   blocked: boolean;
 };
-function ListView({ plan, open, moments }: Pick<Controls, 'plan' | 'open'> & { moments: Moment[] }) {
+function ListView({ plan, open, moments, readOnly }: Pick<Controls, 'plan' | 'open' | 'readOnly'> & { moments: Moment[] }) {
   const music = useMusic();
   if (!moments.length) return <Empty icon={<Clock />}>Aucun moment à afficher pour cette journée.</Empty>;
   return (
     <div className="list-table">
       <div className="list-head">
-        <span>Horaire</span>
-        <span>Moment</span>
-        <span>Lieu</span>
-        <span>Prestataire</span>
         <span />
+        <span className="list-main">
+          <span>Horaire</span>
+          <span>Moment</span>
+          <span>Lieu</span>
+          <span>Prestataire</span>
+          <span />
+        </span>
       </div>
       {moments.map((m) => {
         const track = trackOf(plan, m.track);
         const person = providerOf(plan, m.provider);
         const songs = music?.byMoment.get(m.id);
         return (
-          <button className="list-row" key={m.id} onClick={() => open({ kind: 'moment', value: m })}>
-            <span>
-              <b>
-                {range(m)}
-                {m.end >= 1440 ? ' (+1)' : ''}
-              </b>
-              <small>{duration(m.end - m.start)}</small>
-            </span>
-            <span>
-              <b>{m.name}</b>
-              <small>{track.name}</small>
-              {songs && (
-                <small className="list-song">
-                  {songs[0].title} · {songs[0].artist}
-                  {songs.length > 1 && ` +${songs.length - 1}`}
-                </small>
-              )}
-            </span>
-            <span className="list-place">
-              <MapPin size={15} />
-              {m.place || plan.venue || 'À définir'}
-            </span>
-            <span className="list-person">
-              {person ? (
-                <>
-                  <Avatar person={person} />
-                  {person.name}
-                </>
-              ) : (
-                '—'
-              )}
-            </span>
-            <ChevronRight size={16} />
-          </button>
+          <div className="list-row" key={m.id}>
+            <FaceStack
+              people={linkedPeople(plan.providers, m.provider)}
+              eventId={plan.id}
+              readOnly={readOnly}
+              onOpen={(provider) => open({ kind: 'provider', value: provider })}
+              onAssign={() => open({ kind: 'moment', value: m })}
+            />
+            <button className="list-main" onClick={() => open({ kind: 'moment', value: m })}>
+              <span>
+                <b>
+                  {range(m)}
+                  {m.end >= 1440 ? ' (+1)' : ''}
+                </b>
+                <small>{duration(m.end - m.start)}</small>
+              </span>
+              <span>
+                <b>{m.name}</b>
+                <small>{track.name}</small>
+                {songs && (
+                  <small className="list-song">
+                    {songs[0].title} · {songs[0].artist}
+                    {songs.length > 1 && ` +${songs.length - 1}`}
+                  </small>
+                )}
+              </span>
+              <span className="list-place">
+                <MapPin size={15} />
+                {m.place || plan.venue || 'À définir'}
+              </span>
+              <span className="list-person">
+                {person ? (
+                  <>
+                    <Avatar person={person} size={32} eventId={plan.id} />
+                    {person.name}
+                  </>
+                ) : (
+                  '—'
+                )}
+              </span>
+              <ChevronRight size={16} />
+            </button>
+          </div>
         );
       })}
     </div>

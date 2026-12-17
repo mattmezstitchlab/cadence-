@@ -25,7 +25,8 @@ import {
   today,
 } from './model';
 import type { Plan, Provider } from './model';
-import { Empty, Dialog, Logo } from './ui';
+import { linkedPeople, rememberPhoto } from './faces';
+import { Empty, Dialog, FaceStack, Logo } from './ui';
 import { Choices, Drawer, Field, History, Pill } from './ManagementUI';
 import { money, openFile, operational, readable, rsvp, seats, when } from './management';
 import { Needs } from './Seating';
@@ -256,6 +257,11 @@ export default function DayDesk() {
   const reconnect = useRef(() => {});
   const data = useMemo(() => pack && applyQueue(pack), [pack]);
   const active = !!info && !!pack;
+  useEffect(() => {
+    const stored = data?.photos;
+    if (!stored) return;
+    for (const [id, base64] of Object.entries(stored)) rememberPhoto(id, base64);
+  }, [data]);
   useEffect(() => {
     let valid = true;
     checkLocal()
@@ -759,6 +765,7 @@ export default function DayDesk() {
                 <h3>Planning · {moments.length}</h3>
                 {moments.map((m) => (
                   <article className="field-row" key={m.id}>
+                    <FaceStack people={linkedPeople(data.providers, m.provider)} eventId={data.id} readOnly />
                     <span>
                       {range(m)}
                       {m.end >= 1440 ? ' (+1)' : ''}

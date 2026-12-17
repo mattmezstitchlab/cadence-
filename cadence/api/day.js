@@ -42,6 +42,7 @@ function directory(event, role) {
         deliverables,
         deadline,
         operation,
+        avatar,
       } = p;
       return {
         id,
@@ -62,6 +63,7 @@ function directory(event, role) {
         deliverables,
         deadline,
         operation: operation || 'Non confirmé',
+        avatar: typeof avatar === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(avatar) ? avatar : '',
       };
     });
 }

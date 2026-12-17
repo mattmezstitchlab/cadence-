@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import type { Controls, Moment, Track } from './model';
 import { blankMoment, clamp, duration, providerOf, range, sortTime, time, updateList } from './model';
-import { Avatar, IconButton, SymbolIcon } from './ui';
+import { linkedPeople } from './faces';
+import { Avatar, FaceStack, IconButton, SymbolIcon } from './ui';
 import { useMusic } from './music';
 
 type GridProps = Controls & {
@@ -559,17 +560,28 @@ export default function Timeline(props: GridProps) {
                     cards.map(({ item }) => {
                       const person = providerOf(plan, item.provider);
                       return (
-                        <button
+                        <div
                           key={item.id}
                           className={
                             'moment-name' + (item.start <= cursor && cursor < item.end ? ' current' : '')
                           }
-                          title={`${item.name} · ${range(item)}${person ? ' · ' + person.name : ''}`}
-                          onClick={() => open({ kind: 'moment', value: item })}
                         >
-                          <span>{item.name}</span>
-                          {person && <Avatar person={person} size={42} />}
-                        </button>
+                          <FaceStack
+                            people={linkedPeople(plan.providers, item.provider)}
+                            eventId={plan.id}
+                            readOnly={readOnly}
+                            onOpen={(provider) => open({ kind: 'provider', value: provider })}
+                            onAssign={() => open({ kind: 'moment', value: item })}
+                          />
+                          <button
+                            type="button"
+                            className="moment-title"
+                            title={`${item.name} · ${range(item)}${person ? ' · ' + person.name : ''}`}
+                            onClick={() => open({ kind: 'moment', value: item })}
+                          >
+                            <span>{item.name}</span>
+                          </button>
+                        </div>
                       );
                     })}
                 </div>
@@ -678,7 +690,7 @@ export default function Timeline(props: GridProps) {
                         {warn ? (
                           <TriangleAlert className="warn-icon" size={16} />
                         ) : (
-                          hasFace && <Avatar person={person} />
+                          hasFace && <Avatar person={person} size={34} eventId={plan.id} />
                         )}
                         {!readOnly && <i data-edge="end" className="resize right-edge" />}
                       </button>
