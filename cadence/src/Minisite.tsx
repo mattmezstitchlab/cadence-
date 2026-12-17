@@ -63,6 +63,8 @@ export function Minisite({
   const [docs, setDocs] = useState(plan.book.docs);
   const [mode, setMode] = useState<'edit' | 'preview' | 'share'>('edit');
   const [frame, setFrame] = useState<'desktop' | 'mobile'>('desktop');
+  const [selected, setSelected] = useState('cover');
+  const [dragged, setDragged] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
   const [people, setPeople] = useState<Guest[]>([]);
   const [issued, setIssued] = useState<Record<string, string>>({});
@@ -166,7 +168,7 @@ export function Minisite({
           <h3>Sections</h3>
           <div className="site-sections">
             {site.sections.map((section, index) => (
-              <div key={section.id}>
+              <div key={section.id} className={selected === section.id ? "site-section-active" : ""} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (!dragged || dragged === section.id) return; const next = site.sections.slice(); const from = next.findIndex(item => item.id === dragged); if (from < 0) return; const [item] = next.splice(from, 1); next.splice(index, 0, item); setSite({ ...site, sections: next }); setDragged(null); }}>
                 <label>
                   <input
                     type="checkbox"
@@ -180,8 +182,8 @@ export function Minisite({
                       })
                     }
                   />
-                  {names[section.id]}
-                </label>
+                  </label>
+                <button type="button" className="site-section-name" aria-pressed={selected === section.id} draggable onDragStart={(event) => { event.dataTransfer.setData("text/plain", section.id); setDragged(section.id); }} onDragEnd={() => setDragged(null)} onClick={() => setSelected(section.id)}>{names[section.id]}</button>
                 <button type="button" aria-label={`Monter ${names[section.id]}`} onClick={() => move(index, -1)}>
                   ↑
                 </button>
@@ -197,7 +199,10 @@ export function Minisite({
             <div className={`site-frame ${frame}`}>{view && <SiteCanvas view={view} preview />}</div>
           </div>
           <div className="site-edit site-studio-settings">
-          <h3>Personnalisation</h3>
+          <h3>{names[selected] || "Personnalisation"}</h3>
+          <button type="button" className="btn" onClick={() => setSelected("all")}>Tous les paramètres</button>
+          <div className="site-context-fields">
+          <div className="site-context-group" hidden={selected !== "program" && selected !== "all"}>
           <details className="site-studio-moments"><summary>Moments visibles dans le programme</summary>
           <div className="site-sections">
             {plan.moments.map((moment) => (
@@ -208,10 +213,14 @@ export function Minisite({
             ))}
           </div>
           </details>
+          </div>
+          <div className="site-context-group" hidden={selected !== "story" && selected !== "all"}>
           <label>
             Présentation
             <textarea value={site.story} maxLength={2000} onChange={(event) => setSite({ ...site, story: event.target.value })} />
           </label>
+          </div>
+          <div className="site-context-group" hidden={selected !== "practical" && selected !== "all"}>
           <label>
             Informations pratiques
             <textarea
@@ -220,10 +229,14 @@ export function Minisite({
               onChange={(event) => setSite({ ...site, practical: event.target.value })}
             />
           </label>
+          </div>
+          <div className="site-context-group" hidden={selected !== "stay" && selected !== "all"}>
           <label>
             Hébergements et transports
             <textarea value={site.stay} maxLength={2000} onChange={(event) => setSite({ ...site, stay: event.target.value })} />
           </label>
+          </div>
+          <div className="site-context-group" hidden={selected !== "cover" && selected !== "all"}>
           <label>
             Typographie des titres
             <select
@@ -261,6 +274,8 @@ export function Minisite({
             />
             Publier cette photo sur le mini-site
           </label>
+          </div>
+          <div className="site-context-group" hidden={selected !== "gallery" && selected !== "all"}>
           <label className="btn slim file-pick">
             Ajouter à la galerie
             <input
@@ -276,6 +291,8 @@ export function Minisite({
               }}
             />
           </label>
+          </div>
+          <div className="site-context-group" hidden={selected !== "links" && selected !== "all"}>
           <label>
             Cagnotte externe
             <input
@@ -323,6 +340,9 @@ export function Minisite({
               Lien utile
             </button>
           )}
+          </div>
+          </div>
+          {["places","team","music","rsvp"].includes(selected) && <p className="form-note">Cette section utilise les informations de l’événement. Modifiez-les dans les outils CADENCE correspondants.</p>}
           <p className="form-note">
             Le titre, la date, le lieu, le programme, les prestataires autorisés et les réponses proviennent de
             l’événement. Les montants, contrats et coordonnées privées ne sont pas publiés.

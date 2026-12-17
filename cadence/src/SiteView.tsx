@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 import './site.css';
 
 export type SiteViewData = {
@@ -45,7 +46,8 @@ function dayLabel(day: number) {
 function countdown(date: string) {
   const target = Date.parse(`${date}T00:00:00`);
   if (!Number.isFinite(target)) return '';
-  const days = Math.ceil((target - Date.now()) / 86400000);
+  const now = new Date();
+  const days = Math.round((Date.parse(`${date}T00:00:00Z`) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86400000);
   if (days > 1) return `Dans ${days} jours`;
   if (days === 1) return 'Demain';
   if (days === 0) return 'Aujourd’hui';
@@ -85,12 +87,14 @@ export function SiteCanvas({
   }
   return (
     <article className={`public-site tone-${view.tone} font-${view.titleFont}`}>
-      {view.sections.includes('cover') && view.cover && (
-        <header className="site-cover">
+      {view.sections.map((id) => {
+        const sections: Record<string, ReactNode> = {
+        cover: (<>{view.sections.includes('cover') && view.cover && (
+        <header className={`site-cover ${view.cover.image || view.cover.fallback ? "has-image" : ""}`}>
           {(view.cover.image || view.cover.fallback) && (
             <img src={view.cover.image || view.cover.fallback} alt="" />
           )}
-          <div>
+          <div className="site-cover-copy">
             {view.format && <p>{view.format}</p>}
             <h1>{view.title}</h1>
             <p>
@@ -100,18 +104,19 @@ export function SiteCanvas({
             <p className="site-count">{countdown(view.date)}</p>
           </div>
         </header>
-      )}
-      {view.sections.includes('story') && view.story && (
+      )}</>),
+        story: (<>{view.sections.includes('story') && view.story && (
         <section>
           <h2>{labels.story}</h2>
           <p>{view.story}</p>
         </section>
-      )}
-      {view.sections.includes('program') && (
+      )}</>),
+        program: (<>{view.sections.includes('program') && view.program.length > 0 && (
         <section>
           <h2>{labels.program}</h2>
-          {view.program.map((moment) => (
-            <p key={`${moment.day}-${moment.start}-${moment.name}`}>
+          <div className="site-program">
+          {[...view.program].sort((a,b) => a.day - b.day || a.start.localeCompare(b.start)).map((moment) => (
+            <p className="site-program-moment" key={`${moment.day}-${moment.start}-${moment.name}`}>
               <b>
                 {dayLabel(moment.day)} · {moment.start}–{moment.end}
               </b>
@@ -121,9 +126,10 @@ export function SiteCanvas({
               </span>
             </p>
           ))}
+          </div>
         </section>
-      )}
-      {view.sections.includes('places') && view.places && (
+      )}</>),
+        places: (<>{view.sections.includes('places') && view.places && Object.values(view.places).some(Boolean) && (
         <section>
           <h2>{labels.places}</h2>
           {view.places.venue && <p>{view.places.venue}</p>}
@@ -131,20 +137,20 @@ export function SiteCanvas({
           {view.places.routes && <p>{view.places.routes}</p>}
           {view.places.parking && <p>{view.places.parking}</p>}
         </section>
-      )}
-      {view.sections.includes('practical') && view.practical && (
+      )}</>),
+        practical: (<>{view.sections.includes('practical') && view.practical && (
         <section>
           <h2>{labels.practical}</h2>
           <p>{view.practical}</p>
         </section>
-      )}
-      {view.sections.includes('stay') && view.stay && (
+      )}</>),
+        stay: (<>{view.sections.includes('stay') && view.stay && (
         <section>
           <h2>{labels.stay}</h2>
           <p>{view.stay}</p>
         </section>
-      )}
-      {view.sections.includes('gallery') && view.gallery.length > 0 && (
+      )}</>),
+        gallery: (<>{view.sections.includes('gallery') && view.gallery.length > 0 && (
         <section>
           <h2>{labels.gallery}</h2>
           <div className="site-gallery">
@@ -153,8 +159,8 @@ export function SiteCanvas({
             ))}
           </div>
         </section>
-      )}
-      {view.sections.includes('team') && (
+      )}</>),
+        team: (<>{view.sections.includes('team') && view.team.length > 0 && (
         <section>
           <h2>{labels.team}</h2>
           {view.team.map((person) => (
@@ -164,8 +170,8 @@ export function SiteCanvas({
             </p>
           ))}
         </section>
-      )}
-      {view.sections.includes('music') && (
+      )}</>),
+        music: (<>{view.sections.includes('music') && view.music.length > 0 && (
         <section>
           <h2>{labels.music}</h2>
           {view.music.map((song) => (
@@ -174,8 +180,8 @@ export function SiteCanvas({
             </p>
           ))}
         </section>
-      )}
-      {view.sections.includes('links') && (
+      )}</>),
+        links: (<>{view.sections.includes('links') && (view.links.length > 0 || view.pot) && (
         <section>
           <h2>{labels.links}</h2>
           {view.links.map((link) => (
@@ -189,8 +195,8 @@ export function SiteCanvas({
             </p>
           )}
         </section>
-      )}
-      {view.rsvp && (reply || preview) && (
+      )}</>),
+        rsvp: (<>{view.rsvp && (reply || preview) && (
         <section>
           <h2>Confirmation de présence</h2>
           {view.greeting && <p>Bonjour {view.greeting}</p>}
@@ -201,16 +207,19 @@ export function SiteCanvas({
           >
             <div className="site-rsvp">
               <button type="button" className="btn primary" disabled={busy} onClick={() => void send('confirmed')}>
-                J’accepte
+                Je serai présent
               </button>
               <button type="button" className="btn" disabled={busy} onClick={() => void send('declined')}>
-                Je refuse
+                Je ne pourrai pas venir
               </button>
             </div>
             {message && <p role="status">{message}</p>}
           </form>
         </section>
-      )}
+      )}</>),
+        };
+        return <Fragment key={id}>{sections[id]}</Fragment>;
+      })}
     </article>
   );
 }

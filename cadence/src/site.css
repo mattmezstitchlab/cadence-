@@ -208,3 +208,33 @@
 .site-editor .site-studio-canvas .site-frame.mobile .public-site h1 { font-size:36px; }
 @media(max-width:1100px) { .site-editor .site-studio { grid-template-columns:minmax(190px, 240px) minmax(0,1fr); } .site-editor .site-studio-settings { grid-column:1 / -1; } }
 @media(max-width:700px) { .site-editor .site-studio { grid-template-columns:minmax(0,1fr); } .site-editor .site-studio-settings { grid-column:auto; } }
+
+/* Invitation V2 — same canvas for organizer and guest. */
+.public-site { max-width:1040px; padding:0 0 56px; container-type:inline-size; }
+.public-site .site-cover { position:relative; min-height:300px; display:grid; place-items:center; text-align:center; padding:48px 24px; isolation:isolate; background:#f4f1eb; color:#222; overflow:hidden; }
+.public-site .site-cover.has-image { color:white; }
+.public-site .site-cover img { position:absolute; inset:0; width:100%; height:100%; max-height:none; object-fit:cover; border-radius:0; z-index:-2; }
+.public-site .site-cover.has-image::before { content:""; position:absolute; inset:0; background:linear-gradient(180deg,#0005,#0009); z-index:-1; }
+.public-site .site-cover-copy { max-width:100%; }
+.public-site .site-cover-copy > p:first-child { text-transform:uppercase; letter-spacing:.22em; font-size:12px; }
+.public-site .site-cover h1 { font-size:clamp(34px,8cqw,76px); line-height:1.08; margin:18px 0; overflow-wrap:anywhere; }
+.public-site .site-count { margin-top:24px; font-size:13px; letter-spacing:.08em; }
+.public-site section { max-width:720px; margin:auto; padding:36px 24px 0; }
+.public-site section h2 { margin-bottom:18px; }
+.public-site .site-program { border-left:1px solid currentColor; margin-left:6px; padding-left:22px; }
+.public-site .site-program-moment { position:relative; padding:0 0 20px; }
+.public-site .site-program-moment::before { content:""; position:absolute; width:9px; height:9px; border-radius:50%; background:currentColor; left:-27px; top:5px; }
+.public-site .site-program-moment b { font-size:12px; font-variant-numeric:tabular-nums; }
+.public-site .site-program-moment span { font-size:16px; margin-top:4px; }
+.public-site .site-rsvp button { min-height:44px; white-space:normal; }
+.public-site.tone-ink .site-cover:not(.has-image) { background:#25252b; color:white; }
+.public-site.tone-ink .site-rsvp .btn { background:white; color:#111; }
+.site-editor .site-studio-canvas .public-site .site-cover h1 { font-size:clamp(34px,8cqw,76px); }
+.site-editor .site-studio-canvas .site-frame.mobile .public-site .site-cover h1 { font-size:36px; }
+.site-editor .site-sections > div > label { flex:0 0 16px; }
+.site-editor .site-sections .site-section-name { flex:1 1 0; min-width:0; width:auto; height:auto; min-height:32px; border:0; text-align:left; padding:4px; overflow-wrap:anywhere; background:transparent; cursor:grab; }
+.site-editor .site-section-active { background:#f0f0f0; border-radius:6px; }
+.site-context-group { display:grid; gap:14px; }
+.site-context-group[hidden] { display:none; }
+.site-context-fields { display:grid; gap:14px; }
+@media(min-width:1101px) { .site-editor > .site-modes { position:sticky; top:0; z-index:5; background:white; padding:8px 0; } .site-editor .site-studio-sidebar,.site-editor .site-studio-settings { position:sticky; top:60px; max-height:calc(100dvh - 80px); overflow:auto; } .site-editor .site-studio-canvas { max-height:calc(100dvh - 80px); overflow:auto; } }
