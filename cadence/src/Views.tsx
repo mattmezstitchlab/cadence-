@@ -31,11 +31,11 @@ import { Pill, Tabs } from './ManagementUI';
 import { incidentName, money, normalize, totals, when } from './management';
 import { dayMeta } from './offline';
 
-export function Providers(props: Controls & { showSchedule: (id: string) => void }) {
-  const { plan, open, showSchedule } = props;
+export function Providers(props: Controls & { showSchedule: (id: string) => void; preview?: boolean }) {
+  const { plan, open, showSchedule, preview = false } = props;
   const [directory, show] = useState(0);
   const [query, search] = useState('');
-  const pack = dayMeta(plan.id);
+  const pack = preview ? null : dayMeta(plan.id);
   const providers = plan.providers.filter(
     (p) =>
       normalize(`${p.name} ${p.role} ${p.contact || ''} ${p.phone} ${p.email}`).includes(normalize(query)) ||

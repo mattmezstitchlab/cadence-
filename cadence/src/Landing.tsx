@@ -1,19 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import {
+  ArrowUpRight,
+  Check,
+  LockKeyhole,
+  Monitor,
+  Smartphone,
+  WifiOff,
+} from 'lucide-react';
 import Guests from './Guests';
 import Planner from './Planner';
 import { Budget } from './Budget';
 import { Providers, Tasks } from './Views';
 import Seating from './Seating';
-import { OfflineButton } from './DayDesk';
-import { Logo, SymbolIcon } from './ui';
+import { Avatar, Banner, Header, Logo, SymbolIcon } from './ui';
 import { MusicContext } from './music';
 import type { MusicTools } from './music';
-import { newTable } from './management';
-import type { Plan, Format } from './model';
+import type { Guest, Room } from './management';
+import type { Controls, Format, Plan, Tab } from './model';
+import { range } from './model';
 import { publicFormats } from './catalog';
 import { previewCategories, previewMoments, previewTasks, previewTracks } from './preview-data';
 import { browserAuth } from './session';
+import { accountHref, eventStartHref, validEventIntent } from './landing-routing.js';
+import type { PreviewFeature } from './landing-routing.js';
 import './landing.css';
 import './playlist.css';
 
@@ -23,6 +32,86 @@ const music: MusicTools = {
   byMoment: new Map(),
   open: () => {},
 };
+
+const previewFeatures: { id: PreviewFeature; label: string; description: string }[] = [
+  {
+    id: 'planning',
+    label: 'Planning',
+    description: 'Une journée, toutes les pistes. Chaque moment trouve sa place dans le bon tempo.',
+  },
+  {
+    id: 'prestataires',
+    label: 'Prestataires',
+    description: 'Les rôles, les confirmations et les repères utiles réunis au même endroit.',
+  },
+  {
+    id: 'invites',
+    label: 'Invités',
+    description: 'Suivez les réponses, les foyers et les besoins particuliers dans une seule vue.',
+  },
+  {
+    id: 'seating',
+    label: 'Plan de table',
+    description: 'Visualisez les tables et les places à partir de la liste des invités.',
+  },
+  {
+    id: 'budget',
+    label: 'Budget',
+    description: 'Les catégories et les engagements restent liés à votre événement.',
+  },
+  {
+    id: 'tasks',
+    label: 'Tâches',
+    description: 'Les prochaines actions sont datées et reliées à l’équipe quand il le faut.',
+  },
+  {
+    id: 'playlist',
+    label: 'Playlist DJ',
+    description: 'Les propositions des invités et la sélection du DJ suivent les moments prévus.',
+  },
+  {
+    id: 'day',
+    label: 'Jour J',
+    description: 'Le déroulé et les consignes d’équipe restent lisibles sur le terrain.',
+  },
+  {
+    id: 'offline',
+    label: 'Hors connexion',
+    description: 'Préparez un pack local chiffré pour garder les informations utiles sans réseau.',
+  },
+];
+
+const formatIds = publicFormats.map((format) => format.id);
+
+type ShowcaseFormat = Pick<Format, 'id' | 'name' | 'icon' | 'cover'>;
+
+function useFormats() {
+  const [formats, setFormats] = useState<ShowcaseFormat[]>(() =>
+    publicFormats.map(({ id, name, icon, cover }) => ({ id, name, icon, cover })),
+  );
+  useEffect(() => {
+    let live = true;
+    fetch('/api/formats')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((rows: unknown) => {
+        if (!live || !Array.isArray(rows) || rows.length !== publicFormats.length) return;
+        const records = rows as Format[];
+        if (!records.every((row) => row?.id && row.name && row.icon && row.cover)) return;
+        const byId = new Map(records.map((row) => [row.id, row]));
+        const curated = publicFormats.map((source) => {
+          const record = byId.get(source.id);
+          if (!record || record.name !== source.name || record.icon !== source.icon) return null;
+          return { id: record.id, name: record.name, icon: record.icon, cover: source.cover };
+        });
+        if (curated.every((format) => format !== null)) setFormats(curated as ShowcaseFormat[]);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return formats;
+}
 
 function useConnected() {
   const [connected, setConnected] = useState(false);
@@ -43,47 +132,48 @@ function useConnected() {
   return connected;
 }
 
-function useFormats() {
-  const [formats, setFormats] = useState<Format[] | typeof publicFormats>(publicFormats);
-  useEffect(() => {
-    let live = true;
-    fetch('/api/formats')
-      .then((response) => (response.ok ? response.json() : null))
-      .then((rows) => {
-        if (!live || !Array.isArray(rows) || rows.length !== 12) return;
-        if (rows.every((row) => row?.id && row.name && row.icon && row.cover)) setFormats(rows);
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
-  return formats;
-}
+const previewFormat: Format = {
+  ...publicFormats[0],
+  position: 1,
+  tracks: previewTracks.map((track) => ({ ...track })),
+  library: previewMoments.map((moment) => ({ ...moment })),
+};
 
-function previewPlan(): Plan {
-  const providers = previewTracks.map((track) => ({
-    id: track.id,
-    name: track.name,
-    role: track.name,
-    avatar: '',
-    email: '',
-    phone: '',
-    status: 'Confirmé',
-    operation: 'Confirmé',
-    signature: '2026-06-01',
-    emergency: 'Sur place',
-    arrival: '16:00',
-    location: 'Lieu',
-    onsite: 'Équipe',
-  }));
+const providerLabels: Record<string, { name: string; role: string; arrival: string }> = {
+  prep: { name: 'Maison Préparatifs', role: 'Coiffure & beauté', arrival: '08:00' },
+  ceremonie: { name: 'Atelier Cérémonie', role: 'Officiant', arrival: '13:30' },
+  photo: { name: 'Studio Lumière', role: 'Photographe', arrival: '09:00' },
+  repas: { name: 'Maison de Table', role: 'Traiteur', arrival: '11:00' },
+  musique: { name: 'Accord & Nuit', role: 'DJ', arrival: '15:00' },
+  logistique: { name: 'Atelier Jour J', role: 'Coordination', arrival: '08:30' },
+};
+
+function createPreviewPlan(): Plan {
+  const providers = previewTracks.map((track) => {
+    const provider = providerLabels[track.id] || { name: 'Équipe Cadence', role: 'Intervenant', arrival: '09:00' };
+    return {
+      id: track.id,
+      name: provider.name,
+      role: provider.role,
+      avatar: '',
+      email: '',
+      phone: '',
+      status: 'Confirmé',
+      operation: 'Confirmé',
+      signature: '2026-06-01',
+      emergency: 'Sur place',
+      arrival: provider.arrival,
+      location: 'Domaine des Ormes',
+      onsite: 'Équipe',
+    };
+  });
   return {
-    id: 'apercu',
-    format_id: 'mariage',
-    title: 'Mariage',
+    id: 'cadence-vitrine-demo',
+    format_id: previewFormat.id,
+    title: 'Une journée au Domaine',
     date: '2027-06-20',
-    venue: '',
-    guests: 0,
+    venue: 'Domaine des Ormes',
+    guests: 48,
     budget: 0,
     share_key: null,
     revision: 1,
@@ -91,18 +181,18 @@ function previewPlan(): Plan {
     providers,
     moments: previewMoments.map((moment, index) => ({
       ...moment,
-      id: `moment-${index + 1}`,
+      id: `demo-moment-${index + 1}`,
       provider: moment.track,
       cost: 0,
       paid: false,
       notes: '',
-      place: '',
+      place: 'Domaine des Ormes',
     })),
     tasks: previewTasks.map((task, index) => ({
-      id: `tache-${index + 1}`,
+      id: `demo-task-${index + 1}`,
       name: task.name,
       day: task.day,
-      done: false,
+      done: index < 2,
       provider: '',
     })),
     book: {
@@ -121,26 +211,73 @@ function previewPlan(): Plan {
   };
 }
 
-function Shot({ children }: { children: ReactNode }) {
-  return (
-    <div className="shot">
-      <div className="shot-scale" inert>
-        <MusicContext.Provider value={music}>{children}</MusicContext.Provider>
-      </div>
-    </div>
-  );
+function previewGuest(
+  id: string,
+  first: string,
+  last: string,
+  table: string,
+  status: Guest['status'] = 'confirmed',
+  meal = '',
+): Guest {
+  return {
+    id,
+    first,
+    last,
+    group: 'Famille et proches',
+    email: '',
+    phone: '',
+    status,
+    invitation: 'envoyée',
+    table,
+    locked: false,
+    meal,
+    allergy: '',
+    access: '',
+    notes: '',
+    extra: 0,
+    names: '',
+    sent: '2027-01-12',
+    reply: status === 'confirmed' ? '2027-01-19' : '',
+  };
 }
 
-function PlanningShot({ plan, day }: { plan: Plan; day: number }) {
-  const [current, setDay] = useState(day);
+function createPreviewRoom(): Room {
+  const tableOne = { id: 'demo-table-1', name: 'Table d’honneur', capacity: 8, shape: 'round' as const, x: 30, y: 37 };
+  const tableTwo = { id: 'demo-table-2', name: 'Orangerie · 01', capacity: 8, shape: 'round' as const, x: 68, y: 40 };
+  const tableThree = { id: 'demo-table-3', name: 'Orangerie · 02', capacity: 8, shape: 'rectangle' as const, x: 48, y: 72 };
+  return {
+    people: [
+      previewGuest('demo-guest-1', 'Camille', 'Martin', tableOne.id, 'confirmed', 'Végétarien'),
+      previewGuest('demo-guest-2', 'Alex', 'Moreau', tableOne.id),
+      previewGuest('demo-guest-3', 'Léa', 'Bernard', tableOne.id),
+      previewGuest('demo-guest-4', 'Noé', 'Laurent', tableTwo.id),
+      previewGuest('demo-guest-5', 'Inès', 'Petit', tableTwo.id, 'confirmed', 'Sans gluten'),
+      previewGuest('demo-guest-6', 'Jules', 'Simon', tableThree.id),
+      previewGuest('demo-guest-7', 'Lou', 'Robert', tableThree.id),
+      previewGuest('demo-guest-8', 'Mila', 'Garcia', '', 'pending'),
+    ],
+    tables: [tableOne, tableTwo, tableThree],
+    revision: 1,
+    journal: [],
+  };
+}
+
+function showcaseControls(plan: Plan): Controls {
+  return {
+    plan,
+    open: () => {},
+    commit: async () => false,
+    saving: false,
+    readOnly: true,
+  };
+}
+
+function PlanningPreview({ plan }: { plan: Plan }) {
+  const [day, setDay] = useState(0);
   return (
     <Planner
-      plan={plan}
-      open={() => {}}
-      commit={async () => false}
-      saving={false}
-      readOnly={false}
-      day={current}
+      {...showcaseControls(plan)}
+      day={day}
       setDay={setDay}
       history={() => {}}
       canUndo={false}
@@ -153,235 +290,399 @@ function PlanningShot({ plan, day }: { plan: Plan; day: number }) {
   );
 }
 
+function PlaylistPreview() {
+  const songs = [
+    { title: 'La Javanaise', artist: 'Serge Gainsbourg', time: '18:30', moment: 'Vin d’honneur' },
+    { title: 'Beyond the Sea', artist: 'Bobby Darin', time: '20:00', moment: 'Dîner' },
+    { title: 'Dreams', artist: 'Fleetwood Mac', time: '22:15', moment: 'Ouverture de bal' },
+  ];
+  return (
+    <section className="secondary showcase-playlist">
+      <div className="section-title">
+        <h2>Playlist DJ <small>3 titres</small></h2>
+        <button className="btn primary" type="button">Ajouter un titre</button>
+      </div>
+      <div className="panel showcase-playlist-panel">
+        <div className="music-tabs">
+          <button type="button" aria-pressed="true">Sélection <b>3</b></button>
+          <button type="button" aria-pressed="false">Propositions <b>2</b></button>
+          <button type="button" aria-pressed="false">Partager</button>
+        </div>
+        <div className="music-tools">
+          <select aria-label="Filtrer par moment" defaultValue="*">
+            <option value="*">Tous les moments</option>
+            <option>Vin d’honneur</option>
+            <option>Dîner</option>
+            <option>Ouverture de bal</option>
+          </select>
+        </div>
+        <div className="music-list">
+          {songs.map((song, index) => (
+            <section key={song.title}>
+              <h3><span>Jour J · {song.time}</span>{song.moment}</h3>
+              <div className="song-row">
+                <span className="song-number">{String(index + 1).padStart(2, '0')}</span>
+                <div className="song-meta">
+                  <strong>{song.title}</strong>
+                  <span>{song.artist}</span>
+                </div>
+                <span className="showcase-song-status">Validé</span>
+              </div>
+            </section>
+          ))}
+        </div>
+        <div className="dialog-actions music-footer">
+          <button className="btn subtle" type="button">Exporter CSV</button>
+          <button className="btn primary" type="button">Ajouter un titre</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function DayJPreview({ plan }: { plan: Plan }) {
+  const moments = plan.moments.filter((moment) => moment.day === 0).slice(7, 12);
+  return (
+    <section className="secondary day-j-preview">
+      <div className="section-title day-j-heading">
+        <div>
+          <p className="day-j-kicker">Dimanche 20 juin 2027 · Équipe de coordination</p>
+          <h2>Le déroulé du jour</h2>
+        </div>
+        <span className="day-j-live"><i /> En cours</span>
+      </div>
+      <div className="day-j-layout">
+        <section className="panel field-card day-j-agenda">
+          <div className="m-head">
+            <div><b>Prochaines étapes</b><small>Vue de démonstration · lecture seule</small></div>
+            <span className="day-j-date">Jour J</span>
+          </div>
+          <div className="day-j-rows">
+            {moments.map((moment, index) => (
+              <article className="day-j-row" key={moment.id}>
+                <time>{range(moment).split('–')[0]?.trim() || '14:00'}</time>
+                <span className="day-j-track" />
+                <div>
+                  <strong>{moment.name}</strong>
+                  <small>{index === 0 ? 'Coordination · Domaine des Ormes' : 'Équipe · Domaine des Ormes'}</small>
+                </div>
+                <span className="day-j-check">{index < 2 ? <Check size={15} /> : 'À venir'}</span>
+              </article>
+            ))}
+          </div>
+        </section>
+        <aside className="day-j-aside">
+          <section className="panel field-card">
+            <div className="m-head"><b>Équipe sur place</b><span>6</span></div>
+            {plan.providers.slice(0, 3).map((provider) => (
+              <div className="day-j-person" key={provider.id}>
+                <Avatar person={provider} size={34} />
+                <span><strong>{provider.name}</strong><small>{provider.role}</small></span>
+                <i />
+              </div>
+            ))}
+          </section>
+          <section className="panel field-card day-j-note">
+            <span className="day-j-note-icon"><LockKeyhole size={17} /></span>
+            <div><strong>Consignes partagées</strong><small>Les accès sont définis par rôle pour chaque événement.</small></div>
+          </section>
+        </aside>
+      </div>
+    </section>
+  );
+}
+
+function OfflinePreview() {
+  return (
+    <section className="secondary offline-preview">
+      <div className="offline-preview-card">
+        <div className="offline-preview-state"><span><WifiOff size={18} /></span>Mode hors connexion</div>
+        <h2>Votre équipe garde le fil.</h2>
+        <p>Préparez les informations utiles sur cet appareil avant le départ. Le pack reste consultable sans réseau.</p>
+        <div className="offline-preview-list">
+          <div><Check size={16} /><span>Planning du jour</span></div>
+          <div><Check size={16} /><span>Annuaire et consignes</span></div>
+          <div><Check size={16} /><span>Invités et plan de table</span></div>
+        </div>
+        <div className="offline-preview-foot"><LockKeyhole size={15} />Pack local chiffré · aucune donnée de la vitrine n’est synchronisée</div>
+      </div>
+    </section>
+  );
+}
+
+function FeatureScreen({ feature, plan, room }: { feature: PreviewFeature; plan: Plan; room: Room }) {
+  const controls = showcaseControls(plan);
+  switch (feature) {
+    case 'planning':
+      return <PlanningPreview plan={plan} />;
+    case 'prestataires':
+      return <Providers {...controls} showSchedule={() => {}} preview />;
+    case 'invites':
+      return <Guests plan={plan} preview={room} />;
+    case 'seating':
+      return <Seating room={room} save={async () => false} saving={false} error="" clear={() => {}} edit={() => {}} />;
+    case 'budget':
+      return <Budget {...controls} />;
+    case 'tasks':
+      return <Tasks {...controls} />;
+    case 'playlist':
+      return <PlaylistPreview />;
+    case 'day':
+      return <DayJPreview plan={plan} />;
+    case 'offline':
+      return <OfflinePreview />;
+    default:
+      return null;
+  }
+}
+
+export function ShowcaseRoute({ feature }: { feature: PreviewFeature }) {
+  const plan = useMemo(() => createPreviewPlan(), []);
+  const room = useMemo(() => createPreviewRoom(), []);
+  const tab: Tab =
+    feature === 'prestataires'
+      ? 'prestataires'
+      : feature === 'invites' || feature === 'seating'
+        ? 'invites'
+        : feature === 'budget'
+          ? 'budget'
+          : feature === 'tasks'
+            ? 'taches'
+            : 'planning';
+  const label = previewFeatures.find((item) => item.id === feature)?.label || feature;
+  return (
+    <main className="showcase-route" data-showcase={feature}>
+      <h1 className="showcase-route-title">Aperçu CADENCE — {label}</h1>
+      <MusicContext.Provider value={music}>
+        <div className="showcase-inert" inert>
+          <Header
+            plans={[plan]}
+            active={plan}
+            formats={[previewFormat]}
+            select={() => {}}
+            navigate={() => {}}
+            open={() => {}}
+            tab={tab}
+            readOnly={false}
+          />
+          <div className="page-limit workspace">
+            <Banner plan={plan} format={previewFormat} open={() => {}} readOnly />
+            <FeatureScreen feature={feature} plan={plan} room={room} />
+          </div>
+        </div>
+      </MusicContext.Provider>
+      <span className="showcase-route-label">{label} · exemple local</span>
+    </main>
+  );
+}
+
+function pendingCreationIntent() {
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has('creation')) return undefined;
+  return validEventIntent(params.get('creation'), formatIds) || '1';
+}
+
+function ShowcaseExperience() {
+  const [feature, setFeature] = useState<PreviewFeature>('planning');
+  const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
+  const current = previewFeatures.find((item) => item.id === feature)!;
+  const index = previewFeatures.findIndex((item) => item.id === feature) + 1;
+
+  return (
+    <div className="showcase-interactive">
+      <div className="feature-selector" role="group" aria-label="Choisir une interface à découvrir">
+        {previewFeatures.map((item) => (
+          <button
+            className={'feature-chip' + (feature === item.id ? ' active' : '')}
+            key={item.id}
+            type="button"
+            aria-pressed={feature === item.id}
+            onClick={() => setFeature(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="showcase-display">
+        <div className="showcase-caption" aria-live="polite">
+          <div className="showcase-caption-copy">
+            <span className="showcase-index">{String(index).padStart(2, '0')}</span>
+            <div>
+              <h3>{current.label}</h3>
+              <p>{current.description}</p>
+            </div>
+          </div>
+          <div className="device-switch" role="group" aria-label="Format de l’aperçu">
+            <button type="button" aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>
+              <Monitor size={16} /> Ordinateur
+            </button>
+            <button type="button" aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')}>
+              <Smartphone size={16} /> Mobile
+            </button>
+          </div>
+        </div>
+
+        {device === 'desktop' ? (
+          <div className="device-stage desktop-stage">
+            <div className="desktop-device">
+              <div className="desktop-frame">
+                <div className="desktop-chrome" aria-hidden="true">
+                  <span className="chrome-dots"><i /><i /><i /></span>
+                  <span className="chrome-brand">CADENCE <i /> ESPACE DE COORDINATION</span>
+                  <span className="chrome-mark">{current.label}</span>
+                </div>
+                <iframe
+                  key={`desktop-${feature}`}
+                  className="showcase-iframe desktop-iframe"
+                  src={`/?vitrine=${feature}`}
+                  title={`Aperçu Cadence — ${current.label}, ordinateur`}
+                  loading="lazy"
+                />
+              </div>
+              <div className="desktop-base" aria-hidden="true"><span /></div>
+            </div>
+          </div>
+        ) : (
+          <div className="device-stage mobile-stage">
+            <div className="phone-frame">
+              <span className="phone-camera" aria-hidden="true" />
+              <iframe
+                key={`mobile-${feature}`}
+                className="showcase-iframe mobile-iframe"
+                src={`/?vitrine=${feature}`}
+                title={`Aperçu Cadence — ${current.label}, mobile`}
+                loading="lazy"
+              />
+              <span className="phone-home" aria-hidden="true" />
+            </div>
+          </div>
+        )}
+        <p className="showcase-footnote">Interface réelle en lecture seule · données de démonstration locales, aucune donnée privée.</p>
+      </div>
+    </div>
+  );
+}
+
 export function Landing() {
   const connected = useConnected();
   const formats = useFormats();
-  const plan = useMemo(() => previewPlan(), []);
-  const room = useMemo(() => {
-    const names = ['Table 1', 'Table 2', 'Table 3', 'Table 4'];
-    const tables = names.reduce<ReturnType<typeof newTable>[]>((list, name) => [...list, newTable(list, name)], []);
-    return { people: [], tables, revision: 1, journal: [] };
-  }, []);
-  const enter = connected ? '/' : '/?compte';
-  const create = connected ? '/' : '/?compte&intent=inscription';
+  const pending = pendingCreationIntent();
+  const create = eventStartHref(connected, pending);
+  const enter = connected ? '/#planning' : accountHref(pending);
+  const discover = connected ? enter : '#fonctions';
+  const createLabel = 'Créer mon événement';
+  const enterLabel = connected ? 'Mes événements' : 'Connexion';
+  const secondaryLabel = connected ? 'Mes événements' : 'Découvrir Cadence';
+
   return (
     <div className="landing">
-      <header className="landing-bar">
-        <div className="landing-limit landing-bar-inner">
-          <a className="landing-logo" href="#accueil" aria-label="Cadence, accueil">
+      <header className="landing-header">
+        <div className="landing-limit landing-header-inner">
+          <a className="landing-logo" href="#accueil" aria-label="CADENCE, accueil">
             <Logo />
           </a>
-          <nav className="landing-nav" aria-label="Présentation">
+          <nav className="landing-nav" aria-label="Navigation principale">
             <a href="#fonctions">Fonctionnalités</a>
             <a href="#evenements">Événements</a>
-            <a href={enter}>{connected ? 'Mes événements' : 'Connexion'}</a>
+            <a href={enter}>{enterLabel}</a>
           </nav>
         </div>
       </header>
+
       <main id="accueil">
-        <section className="hero landing-limit">
-          <div className="hero-copy">
-            <p className="eyebrow">Mariages et autres événements</p>
-            <h1>Chaque événement a son rythme.</h1>
-            <p className="lede">Imaginez. Organisez. Coordonnez. Profitez.</p>
-            <div className="hero-actions">
-              <a className="btn primary" href={create}>
-                {connected ? 'Mes événements' : 'Créer mon événement'}
-              </a>
-              <a className="btn" href={enter}>
-                {connected ? 'Mon compte' : 'Se connecter'}
-              </a>
-            </div>
-          </div>
-          <figure className="hero-photo">
-            <img src="/images/mariage.webp" alt="Réception couverte, visuel du format Mariage" />
-          </figure>
-        </section>
-
-        <section className="landing-limit phases" aria-labelledby="rythme">
-          <h2 id="rythme">Avant, le jour J, après</h2>
-          <div className="phase-grid">
-            <article>
-              <h3>Avant</h3>
-              <p>Les tâches et les moments sont regroupés par date, avant le jour de l’événement.</p>
-            </article>
-            <article>
-              <h3>Jour J</h3>
-              <p>Le déroulé horaire s’ouvre sur la grille. Le pupitre d’équipe suit la journée en cours.</p>
-            </article>
-            <article>
-              <h3>Après</h3>
-              <p>Les tâches et les moments qui suivent le jour J restent datés, sur la même grille.</p>
-            </article>
-          </div>
-        </section>
-
-        <section className="landing-limit features" id="fonctions" aria-labelledby="fonctions-titre">
-          <h2 id="fonctions-titre">L’interface, telle qu’elle est</h2>
-          <p className="section-lede">
-            Les vues ci-dessous sont les écrans de Cadence. Les moments affichés viennent de la bibliothèque
-            Mariage. Aucun invité, aucun tarif et aucun client n’y sont ajoutés.
-          </p>
-          <article className="feature">
-            <div>
-              <h3>Planning</h3>
-              <p>
-                Grille horaire par pistes. Un moment se pose, se déplace et s’étire par pas de 15 minutes. La
-                bibliothèque propose des idées selon le type d’événement.
-              </p>
-            </div>
-            <Shot>
-              <PlanningShot plan={plan} day={0} />
-            </Shot>
-          </article>
-          <article className="feature">
-            <div>
-              <h3>Prestataires</h3>
-              <p>Chaque fiche porte un rôle, un statut et le suivi du jour J. Les coordonnées restent vides tant qu’elles ne sont pas saisies.</p>
-            </div>
-            <Shot>
-              <Providers
-                plan={plan}
-                open={() => {}}
-                commit={async () => false}
-                saving={false}
-                readOnly={false}
-                showSchedule={() => {}}
-              />
-            </Shot>
-          </article>
-          <article className="feature">
-            <div>
-              <h3>Invités</h3>
-              <p>Liste, réponses, foyers, repas, allergies, accessibilité, import et relance. Ici, la liste est encore vide.</p>
-            </div>
-            <Shot>
-              <Guests plan={plan} preview={room} />
-            </Shot>
-          </article>
-          <article className="feature">
-            <div>
-              <h3>Plan de table</h3>
-              <p>Tables rondes, carrées ou rectangulaires, déplacées sur le plan. Les places se comptent à partir des invités confirmés.</p>
-            </div>
-            <Shot>
-              <Seating
-                room={room}
-                save={async () => false}
-                saving={false}
-                error=""
-                clear={() => {}}
-                edit={() => {}}
-              />
-            </Shot>
-          </article>
-          <article className="feature">
-            <div>
-              <h3>Budget</h3>
-              <p>Les vingt catégories du référentiel Cadence. Aucun montant n’est proposé : les lignes restent à estimer.</p>
-            </div>
-            <Shot>
-              <Budget plan={plan} open={() => {}} commit={async () => false} saving={false} readOnly={false} />
-            </Shot>
-          </article>
-          <article className="feature">
-            <div>
-              <h3>Tâches</h3>
-              <p>Cases à cocher, date relative au jour J, et lien possible vers un prestataire.</p>
-            </div>
-            <Shot>
-              <Tasks plan={plan} open={() => {}} commit={async () => false} saving={false} readOnly={false} />
-            </Shot>
-          </article>
-          <article className="feature">
-            <div>
-              <h3>Playlist DJ</h3>
-              <p>Les titres se rattachent à un moment. Deux liens distincts : les invités proposent, le DJ lit les titres validés.</p>
-            </div>
-            <Shot>
-              <div className="playlist-sheet">
-                <div className="music-tabs">
-                  <button type="button" aria-pressed="true">
-                    Sélection <b>0</b>
-                  </button>
-                  <button type="button">
-                    Propositions <b>0</b>
-                  </button>
-                  <button type="button">Partager</button>
-                </div>
-                <div className="music-links">
-                  <section className="music-link">
-                    <strong>Invités · proposer un titre</strong>
-                    <p className="form-note">
-                      Les invités choisissent un moment et proposent un morceau. Vous validez chaque proposition.
-                    </p>
-                  </section>
-                  <section className="music-link">
-                    <strong>DJ · consulter la playlist</strong>
-                    <p className="form-note">
-                      Le DJ retrouve les titres validés, classés par horaire, et peut exporter la liste en CSV.
-                    </p>
-                  </section>
-                </div>
-              </div>
-            </Shot>
-          </article>
-          <article className="feature">
-            <div>
-              <h3>Coordination du jour J</h3>
-              <p>
-                L’onglet Jour J ouvre le déroulé horaire. Le pupitre d’équipe distingue administrateur, prestataire,
-                coordination et responsable de table.
-              </p>
-            </div>
-            <Shot>
-              <PlanningShot plan={plan} day={0} />
-            </Shot>
-          </article>
-          <article className="feature">
-            <div>
-              <h3>Préparation hors connexion</h3>
-              <p>Préparez un pack sur cet appareil avec une connexion internet, ou ouvrez un lien d’équipe déjà préparé.</p>
-            </div>
-            <Shot>
-              <div className="offline-sheet">
-                <OfflineButton plan={plan} />
-                <p>
-                  Préparez un pack sur cet appareil avec une connexion internet ou ouvrez votre lien d’équipe déjà
-                  préparé.
-                </p>
-              </div>
-            </Shot>
-          </article>
-        </section>
-
-        <section className="landing-limit events" id="evenements" aria-labelledby="evenements-titre">
-          <h2 id="evenements-titre">Douze types d’événements</h2>
-          <p className="section-lede">Le référentiel déjà en place. Le mariage en fait partie, il n’est pas le seul.</p>
-          <ul className="event-grid">
-            {formats.map((format) => (
-              <li key={format.id}>
-                <a href={create}>
-                  <img src={format.cover} alt="" />
-                  <span>
-                    <SymbolIcon name={format.icon} />
-                    {format.name}
-                  </span>
+        <section className="hero" aria-labelledby="hero-title">
+          <img
+            className="hero-photo"
+            src="/images/mariage.webp"
+            alt="Un couple de mariés dans un jardin au coucher du soleil"
+            fetchPriority="high"
+            width="1536"
+            height="512"
+          />
+          <div className="hero-shade" />
+          <div className="hero-inner landing-limit">
+            <div className="hero-copy">
+              <p className="hero-eyebrow">L’art de tout coordonner</p>
+              <h1 id="hero-title">Chaque événement a son rythme.</h1>
+              <p className="hero-lede">Imaginez. Organisez. Coordonnez. Profitez.</p>
+              <div className="hero-actions">
+                <a className="landing-button landing-button-light" href={create}>
+                  {createLabel}<ArrowUpRight size={17} />
                 </a>
-              </li>
-            ))}
-          </ul>
+                <a className="landing-button landing-button-outline" href={discover}>
+                  {secondaryLabel}
+                </a>
+              </div>
+            </div>
+            <p className="hero-signature">CADENCE <span /> Chaque événement a son rythme.</p>
+          </div>
+          <a className="hero-scroll" href="#fonctions" aria-label="Dérouler — découvrir les fonctionnalités">
+            <span /> Dérouler
+          </a>
+        </section>
+
+        <section className="showcase-section" id="fonctions" aria-labelledby="showcase-title">
+          <div className="landing-limit">
+            <div className="showcase-intro">
+              <p className="eyebrow">Un espace, tous les bons repères</p>
+              <h2 id="showcase-title">Tout s'accorde.</h2>
+              <p>Du premier rendez-vous au dernier morceau, chaque détail rejoint le même fil conducteur.</p>
+            </div>
+            <ShowcaseExperience />
+          </div>
+        </section>
+
+        <section className="event-section" id="evenements" aria-labelledby="events-title">
+          <div className="landing-limit">
+            <div className="event-intro">
+              <div>
+                <p className="eyebrow">Une même exigence, douze univers</p>
+                <h2 id="events-title">À chaque événement, son rythme.</h2>
+              </div>
+              <p>Choisissez votre format : la création s’ouvrira au bon endroit, sans rien lancer à votre place.</p>
+            </div>
+            <ul className="event-grid">
+              {formats.map((format, index) => (
+                <li key={format.id}>
+                  <a
+                    className="event-card"
+                    href={eventStartHref(connected, format.id)}
+                    data-format-id={format.id}
+                  >
+                    <span className="event-card-image">
+                      <img src={format.cover} alt="" loading="lazy" width="640" height="480" />
+                      <span className="event-card-index">{String(index + 1).padStart(2, '0')}</span>
+                    </span>
+                    <span className="event-card-caption">
+                      <span className="event-card-icon"><SymbolIcon name={format.icon} size={18} /></span>
+                      <strong>{format.name}</strong>
+                      <ArrowUpRight className="event-card-arrow" size={18} />
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
       </main>
-      <footer className="landing-foot">
-        <div className="landing-limit landing-foot-inner">
-          <Logo />
-          <a className="btn primary" href={create}>
-            {connected ? 'Mes événements' : 'Créer mon événement'}
-          </a>
-          <a className="btn" href={enter}>
-            {connected ? 'Mon compte' : 'Se connecter'}
-          </a>
+
+      <footer className="landing-footer">
+        <div className="landing-limit footer-main">
+          <div className="footer-brand">
+            <Logo />
+            <span>Chaque événement a son rythme.</span>
+          </div>
+          <div className="footer-actions">
+            <a className="landing-button landing-button-dark" href={create}>
+              {createLabel}<ArrowUpRight size={17} />
+            </a>
+            <a className="footer-link" href={enter}>{enterLabel}</a>
+          </div>
+        </div>
+        <div className="landing-limit footer-bottom">
+          <span>CADENCE · ORGANISER, COORDONNER, PROFITER.</span>
+          <a href="#accueil">Retour en haut ↑</a>
         </div>
       </footer>
     </div>

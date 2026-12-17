@@ -15,6 +15,9 @@ import {
 } from './model';
 import DayDesk, { OfflineButton, OfflineLanding } from './DayDesk';
 import { Authenticated } from './Account';
+import { ShowcaseRoute } from './Landing';
+import { publicFormats } from './catalog';
+import { isPreviewFeature, validEventIntent } from './landing-routing.js';
 import { cachedLaunch, deskBase, hasLocal } from './offline';
 import './management.css';
 import { MusicProvider, SharedMusic } from './Playlist';
@@ -24,6 +27,8 @@ import Guests from './Guests';
 import Planner from './Planner';
 import { Printable, Providers, Tasks } from './Views';
 import { Budget } from './Budget';
+
+const publicFormatIds = publicFormats.map((format) => format.id);
 
 function currentTab(): Tab {
   if (linkKey) return 'planning';
@@ -39,6 +44,8 @@ async function loadEvents() {
   return result;
 }
 export default function App() {
+  const showcase = new URLSearchParams(window.location.search).get('vitrine');
+  if (isPreviewFeature(showcase)) return <ShowcaseRoute feature={showcase} />;
   if (teamKey) return <DayDesk />;
   if (musicAccess) return <SharedMusic />;
   if (linkKey) return <Workspace />;
@@ -61,6 +68,13 @@ function Workspace() {
   const [activeId, setActiveId] = useState(getLocal('actif') || '');
   const [tab, setTab] = useState<Tab>(currentTab);
   const [modal, setModal] = useState<Modal | null>(null);
+  const [initialFormatId, setInitialFormatId] = useState<string | undefined>(undefined);
+  const [creationIntent, setCreationIntent] = useState<string | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('creation')) return null;
+    return validEventIntent(params.get('creation'), publicFormatIds) || '1';
+  });
+  const creationOpened = useRef(false);
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
   const [problem, setProblem] = useState('');
@@ -103,6 +117,13 @@ function Workspace() {
     };
   }, [attempt]);
   useEffect(() => {
+    if (creationIntent === null || !formats.length || linkKey || creationOpened.current) return;
+    const intent = validEventIntent(creationIntent, formats.map((format) => format.id));
+    setInitialFormatId(intent && intent !== '1' ? intent : undefined);
+    setModal({ kind: 'event', action: 'create' });
+    creationOpened.current = true;
+  }, [creationIntent, formats]);
+  useEffect(() => {
     const change = () => setTab(currentTab());
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
@@ -142,14 +163,26 @@ function Workspace() {
     setMutationError('');
     window.scrollTo(0, 0);
   }
+  function clearCreationRequest() {
+    setInitialFormatId(undefined);
+    if (creationIntent === null) return;
+    setCreationIntent(null);
+    creationOpened.current = false;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('creation');
+    window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  }
   function open(value: Modal) {
     setMutationError('');
+    if (value.kind === 'event' && value.action === 'create' && creationIntent === null)
+      setInitialFormatId(undefined);
     setModal(value);
   }
   function close() {
     if (!lock.current) {
       setMutationError('');
       setModal(null);
+      clearCreationRequest();
     }
   }
   async function mutate(method: 'POST' | 'PUT' | 'DELETE', body: object, optimistic?: Plan) {
@@ -335,6 +368,7 @@ function Workspace() {
           <Editors
             {...control}
             formats={formats}
+            initialFormatId={initialFormatId}
             modal={modal}
             close={close}
             create={create}

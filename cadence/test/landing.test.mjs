@@ -1,21 +1,37 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import {
+  accountHref,
+  eventStartHref,
+  postAuthHref,
+  validEventIntent,
+} from '../src/landing-routing.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const formats = JSON.parse(read('../migrations/seeds/event_formats.json'));
 const expenses = JSON.parse(read('../migrations/seeds/expense_defaults_v1.json'));
 const landing = read('../src/Landing.tsx');
-const catalog = read('../src/catalog.ts');
+const catalogSource = read('../src/catalog.ts');
+const catalogStart = catalogSource.indexOf('[');
+const catalogEnd = catalogSource.lastIndexOf(']') + 1;
+const catalog = JSON.parse(catalogSource.slice(catalogStart, catalogEnd));
 const preview = read('../src/preview-data.ts');
+const app = read('../src/App.tsx');
+const account = read('../src/Account.tsx');
+const editors = read('../src/Editors.tsx');
 const mariage = formats.find((format) => format.id === 'mariage');
 
-test('the landing keeps the twelve real event types and invents no offer', () => {
+test('the landing keeps the twelve real event types and uses twelve distinct local photographs', () => {
   assert.equal(formats.length, 12);
+  assert.equal(catalog.length, 12);
+  const covers = catalog.map((format) => format.cover);
+  assert.equal(new Set(covers).size, 12, 'every event format needs its own photograph');
   for (const format of formats) {
-    assert.equal(catalog.includes(format.id), true, format.id);
-    assert.equal(catalog.includes(format.name), true, format.name);
-    assert.equal(catalog.includes(format.cover), true, format.cover);
+    const card = catalog.find((item) => item.id === format.id);
+    assert.ok(card, format.id);
+    assert.equal(card.name, format.name, format.id);
+    assert.equal(existsSync(new URL('../public' + card.cover, import.meta.url)), true, card.cover);
   }
   for (const moment of preview.match(/"name": "([^"]+)"/g) || []) {
     const name = moment.slice(9, -1);
@@ -26,8 +42,57 @@ test('the landing keeps the twelve real event types and invents no offer', () =>
       name,
     );
   }
-  assert.match(landing, /Chaque événement a son rythme\./);
-  assert.match(landing, /Imaginez\. Organisez\. Coordonnez\. Profitez\./);
+  assert.ok(landing.includes('Chaque événement a son rythme.'));
+  assert.ok(landing.includes('Imaginez. Organisez. Coordonnez. Profitez.'));
+  assert.ok(landing.includes("Tout s'accorde."));
+  assert.ok(landing.includes('Hors connexion'));
+  assert.ok(landing.includes('Ordinateur'));
+  assert.ok(landing.includes('Mobile'));
+  assert.ok(landing.includes('data-format-id={format.id}'));
+  assert.ok(landing.includes('href={eventStartHref(connected, format.id)}'));
   assert.doesNotMatch(landing, /témoignage|clients satisfaits|par mois|à partir de \d/i);
   assert.equal(landing.includes('€'), false);
+  assert.doesNotMatch(landing, /\/api\/(events|guests|music)/);
+});
+
+test('all twelve cards preserve their selected format across login and sign-up', () => {
+  assert.equal(formats.length, 12);
+  const ids = formats.map((format) => format.id);
+  for (const format of formats) {
+    const connected = new URL(eventStartHref(true, format.id), 'https://cadence.example');
+    assert.equal(connected.searchParams.get('creation'), format.id);
+    assert.equal(validEventIntent(connected.searchParams.get('creation'), ids), format.id);
+    assert.equal(postAuthHref(format.id), `/?creation=${format.id}`);
+
+    const signUp = new URL(eventStartHref(false, format.id), 'https://cadence.example');
+    assert.equal(signUp.searchParams.has('compte'), true);
+    assert.equal(signUp.searchParams.get('intent'), 'inscription');
+    assert.equal(signUp.searchParams.get('event'), format.id);
+
+    const signIn = new URL(accountHref(format.id), 'https://cadence.example');
+    assert.equal(signIn.searchParams.has('compte'), true);
+    assert.equal(signIn.searchParams.get('event'), format.id);
+  }
+  assert.equal(eventStartHref(true), '/?creation=1');
+  assert.equal(validEventIntent('not-a-format', ids), undefined);
+  assert.equal(validEventIntent('1', ids), '1');
+});
+
+test('the showcase uses isolated local demo data and opening a format never creates an event', () => {
+  const showcaseGuard = app.indexOf('if (isPreviewFeature(showcase))');
+  const authGate = app.indexOf('return <Authenticated>');
+  assert.ok(showcaseGuard >= 0 && authGate > showcaseGuard, 'preview route must run before authentication/data loading');
+  assert.ok(landing.includes('src={`/?vitrine=${feature}`}'));
+  assert.ok(landing.includes('<Guests plan={plan} preview={room} />'));
+  assert.ok(landing.includes('<Providers {...controls} showSchedule={() => {}} preview />'));
+  assert.ok(app.includes("setModal({ kind: 'event', action: 'create' })"));
+  assert.ok(app.includes('initialFormatId={initialFormatId}'));
+  assert.ok(editors.includes('const suggestedFormat = formats.find'));
+  assert.ok(editors.includes('useState(fresh && !suggestedFormat)'));
+  assert.ok(account.includes('emailRedirectTo: `${location.origin}${workspaceReturn}`'));
+  assert.ok(account.includes('window.location.assign(workspaceReturn)'));
+  const landingFallback = account.indexOf('if (!session && !accountPage) return <Landing />;');
+  const authError = account.indexOf('if (!session && problem)');
+  assert.ok(landingFallback >= 0 && authError > landingFallback, 'an auth outage must not block the public landing');
+  assert.equal(app.slice(showcaseGuard, app.indexOf('function clearCreationRequest')).includes('create('), false);
 });

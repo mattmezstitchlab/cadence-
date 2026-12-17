@@ -21,6 +21,7 @@ export default defineConfig(async ({ mode }) => {
 
   return {
     plugins,
+    server: { allowedHosts: ['.e2b.app'] },
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     define: processEnvDefines,
   };
