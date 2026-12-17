@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:public": "vite build --config vite.public.config.ts",
     "lint": "eslint .",
     "check": "node scripts/check-release.mjs && node --test test/*.test.mjs",
     "test:worker": "node scripts/worker-runtime.mjs",
@@ -26,11 +27,13 @@
     "@types/papaparse": "^5.5.2",
     "lucide-react": "^0.577.0",
     "papaparse": "^5.7.0",
+    "pg": "^8.23.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "tailwindcss": "^4.2.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@eslint/js": "^9.39.1",
     "@types/node": "^24.19.1",
     "@types/react": "^19.2.7",

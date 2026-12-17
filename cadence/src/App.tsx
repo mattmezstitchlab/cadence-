@@ -11,6 +11,7 @@ import {
   request,
   RequestError,
   setLocal,
+  siteKey,
   sortTime,
 } from './model';
 import DayDesk, { OfflineButton, OfflineLanding } from './DayDesk';
@@ -27,13 +28,17 @@ import Guests from './Guests';
 import Planner from './Planner';
 import { Printable, Providers, Tasks } from './Views';
 import { Budget } from './Budget';
+import { Minisite } from './Minisite';
+import { PublicSite } from './SiteView';
 
 const publicFormatIds = publicFormats.map((format) => format.id);
 
 function currentTab(): Tab {
   if (linkKey) return 'planning';
   const key = location.hash.replace(/^#\/?/, '');
-  return key === 'budget' || key === 'taches' || key === 'prestataires' || key === 'invites' ? key : 'planning';
+  return key === 'budget' || key === 'taches' || key === 'prestataires' || key === 'invites' || key === 'site'
+    ? key
+    : 'planning';
 }
 async function loadEvents() {
   const path = linkKey
@@ -46,6 +51,7 @@ async function loadEvents() {
 export default function App() {
   const showcase = new URLSearchParams(window.location.search).get('vitrine');
   if (isPreviewFeature(showcase)) return <ShowcaseRoute feature={showcase} />;
+  if (siteKey) return <PublicSite />;
   if (teamKey) return <DayDesk />;
   if (musicAccess) return <SharedMusic />;
   if (linkKey) return <Workspace />;
@@ -353,6 +359,9 @@ function Workspace() {
               {tab === 'invites' && !readOnly && <Guests key={plan.id} plan={plan} />}
               {tab === 'budget' && !readOnly && <Budget {...control} />}
               {tab === 'taches' && <Tasks {...control} />}
+              {tab === 'site' && !readOnly && (
+                <Minisite plan={plan} format={format} commit={commit} saving={saving} />
+              )}
             </>
           ) : (
             <section className="app-state no-events">

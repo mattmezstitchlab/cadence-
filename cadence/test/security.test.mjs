@@ -84,11 +84,23 @@ test('API routes stay JSON and are not the application shell', async () => {
     '/api/formats',
     '/api/guests',
     '/api/music',
+    '/api/site',
   ]);
   const missing = apiResponse(404, 'Introuvable.');
   assert.equal(missing.status, 404);
   assert.deepEqual(await missing.json(), { error: 'Introuvable.' });
   assert.equal(missing.headers.get('content-type')?.includes('text/html'), false);
+});
+
+test('the organizer Worker preserves its existing public-site API route', async () => {
+  assert.equal(typeof routes['/api/site'], 'function');
+  assert.match(read('../api/site.js'), /eventByKey/);
+  assert.match(read('../api/site.js'), /present\(event\)/);
+  assert.match(read('../worker/index.js'), /['"]\/api\/site['"]:\s*site/);
+
+  const response = await worker.fetch(new Request('https://cadence.example/api/site'), {});
+  assert.equal(response.status, 500);
+  assert.deepEqual(await response.json(), { error: 'Configuration Supabase incomplète.' });
 });
 
 test('event isolation is bound to the authenticated user', () => {

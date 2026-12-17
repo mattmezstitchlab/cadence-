@@ -47,6 +47,9 @@ import {
   X,
   Copy,
   CalendarPlus,
+  Eye,
+  EyeOff,
+  Globe,
   HandHeart,
   Trophy,
   Headphones,
@@ -56,7 +59,7 @@ import {
   Disc3,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { Controls, Format, Plan, Provider, Tab, Track } from './model';
+import type { Commit, Controls, Format, Moment, Plan, Provider, Tab, Track } from './model';
 import { dayDiff, displayDate, downloadSchedule, initials, plural, request, today } from './model';
 import { cachedPhoto, claimPhoto, releasePhoto, rememberPhoto, watchPhotos } from './faces';
 
@@ -524,6 +527,40 @@ export function Empty({ children, icon }: { children: ReactNode; icon?: ReactNod
     </div>
   );
 }
+export function PublicMomentButton({
+  plan,
+  moment,
+  commit,
+  saving = false,
+}: {
+  plan: Plan;
+  moment: Moment;
+  commit: Commit;
+  saving?: boolean;
+}) {
+  const shown = moment.public === true;
+  return (
+    <button
+      type="button"
+      className={'public-eye' + (shown ? ' on' : '')}
+      aria-pressed={shown}
+      aria-label={shown ? `Retirer ${moment.name} du mini-site` : `Publier ${moment.name} sur le mini-site`}
+      disabled={saving}
+      onClick={(event) => {
+        event.stopPropagation();
+        void commit(
+          {
+            ...plan,
+            moments: plan.moments.map((item) => (item.id === moment.id ? { ...item, public: !shown } : item)),
+          },
+          shown ? 'Moment retiré du mini-site' : 'Moment publié sur le mini-site',
+        );
+      }}
+    >
+      {shown ? <Eye size={16} /> : <EyeOff size={16} />}
+    </button>
+  );
+}
 export function Header({
   plans,
   active,
@@ -625,6 +662,7 @@ export function Header({
             {nav('invites', 'Invités', UserRoundCheck)}
             {nav('budget', 'Budget', Wallet)}
             {nav('taches', 'Tâches', ListChecks)}
+            {nav('site', 'Mini-site', Globe)}
           </nav>
         )}
         <div className="header-actions">

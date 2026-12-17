@@ -13,7 +13,7 @@ import {
 import type { Controls, Moment, Track } from './model';
 import { blankMoment, clamp, duration, providerOf, range, sortTime, time, updateList } from './model';
 import { linkedPeople } from './faces';
-import { Avatar, FaceStack, IconButton, SymbolIcon } from './ui';
+import { Avatar, FaceStack, IconButton, PublicMomentButton, SymbolIcon } from './ui';
 import { useMusic } from './music';
 
 type GridProps = Controls & {
@@ -581,6 +581,9 @@ export default function Timeline(props: GridProps) {
                           >
                             <span>{item.name}</span>
                           </button>
+                          {!readOnly && (
+                            <PublicMomentButton plan={plan} moment={item} commit={commit} saving={saving} />
+                          )}
                         </div>
                       );
                     })}
