@@ -55,10 +55,16 @@ export type SitePass = {
   expiresAt: string;
   revokedAt: string | null;
 };
+export type SitePhase = 'before' | 'day' | 'after';
+export type SiteLive = 'auto' | SitePhase;
+export type SiteSection = { id: string; visible: boolean };
 export type SiteConfig = {
   key: string | null;
   access: 'private' | 'link';
-  sections: { id: string; visible: boolean }[];
+  sections: SiteSection[];
+  phases: { day: SiteSection[]; after: SiteSection[] };
+  live: SiteLive;
+  timezone: string;
   story: string;
   practical: string;
   stay: string;
@@ -70,6 +76,11 @@ export type SiteConfig = {
   coverPublished: boolean;
   titleFont: 'serif' | 'sans';
   tone: 'ink' | 'paper';
+  flash: string;
+  useful: string;
+  thanks: string;
+  memories: string;
+  videos: { label: string; url: string }[];
 };
 export type Book = {
   currency: string;

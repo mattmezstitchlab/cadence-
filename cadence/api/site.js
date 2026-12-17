@@ -29,11 +29,10 @@ function coverUrl(mime, raw) {
   return `data:${mime};base64,${bytes.toString('base64')}`;
 }
 
-async function present(event) {
+async function presentWith(event, guest) {
   const site = event.book?.site;
-  const open = new Set((site?.sections || []).filter((section) => section.visible).map((section) => section.id));
   const images = {};
-  if (open.has('cover') && site?.cover) {
+  if (site?.coverPublished === true && site?.cover) {
     const row = await supabase.from('event_public_covers').select('mime,bytes').eq('event_id', event.id).maybeSingle();
     if (row.error) {
       if (!missingCoverTable(row.error)) throw row.error;
@@ -53,9 +52,15 @@ async function present(event) {
       cover: typeof format.data?.cover === 'string' && format.data.cover.startsWith('/images/') ? format.data.cover : '',
       songs: playlist.data?.songs || [],
       images,
+      guest,
+      now: Date.now(),
     },
     false,
   );
+}
+
+async function present(event) {
+  return presentWith(event, null);
 }
 
 function refusal() {
@@ -90,22 +95,32 @@ export default async function handler(req, res) {
     const key = reading ? req.query.key : req.body?.key;
     await charge(req, reading ? 'site-read' : 'site-write', uid(key) ? key : 'invalid', reading ? READ_LIMIT : WRITE_LIMIT);
     const event = await eventByKey(key);
-    const view = await present(event);
-    requireThat(view, 'Lien invalide.', 404);
     if (reading) {
       const token = typeof req.query.invite === 'string' ? req.query.invite : '';
+      let guest = null;
       let greeting = '';
-      let rsvp = false;
-      if (view.rsvp && token) {
+      let matched = false;
+      if (token) {
         const current = await room(event.id);
         const found = matchPass(event.book?.site?.passes, token, current.people, Date.now());
         if (found.ok) {
-          rsvp = true;
-          greeting = found.guest.first;
+          matched = true;
+          greeting = found.guest.first || '';
+          const table = (current.tables || []).find((item) => item.id === found.guest.table);
+          const extra = Number.isInteger(found.guest.extra) && found.guest.extra > 0 ? found.guest.extra : 0;
+          guest = { table: table?.name || '', places: found.guest.status === 'declined' ? 0 : 1 + extra };
         }
       }
-      return res.status(200).json({ ...view, rsvp, greeting });
+      const view = await presentWith(event, guest);
+      requireThat(view, 'Lien invalide.', 404);
+      return res.status(200).json({
+        ...view,
+        rsvp: Boolean(view.rsvp && matched),
+        greeting: view.rsvp && matched ? greeting : '',
+      });
     }
+    const view = await present(event);
+    requireThat(view, 'Lien invalide.', 404);
     if (req.method !== 'POST') return res.status(405).json({ error: 'Méthode non autorisée.' });
     requireThat(view.rsvp, 'Lien invalide.', 404);
     try {

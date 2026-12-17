@@ -157,8 +157,117 @@
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 8px;
 }
-.site-count {
+.site-phases,
+.site-live {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 16px;
+}
+.site-phases button,
+.site-live select {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: white;
+  color: var(--ink);
+}
+.site-phases button[aria-pressed='true'] {
+  background: var(--ink);
+  color: white;
+  border-color: var(--ink);
+}
+.site-live label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  min-width: min(100%, 220px);
+}
+.site-live select {
+  border-radius: 8px;
+  padding: 0 12px;
+}
+.public-site.phase-day {
+  max-width: 440px;
+}
+.site-live-head {
+  position: relative;
+  min-height: 180px;
+  display: grid;
+  place-items: end start;
+  padding: 28px 20px;
+  text-align: left;
+  overflow: hidden;
+  background: #f4f1eb;
+  color: #222;
+}
+.site-live-head.has-image {
+  color: white;
+}
+.site-live-head img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 0;
+  max-height: none;
+  z-index: 0;
+}
+.site-live-head.has-image::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, #0003, #000a);
+  z-index: 0;
+}
+.site-live-head > div {
+  position: relative;
+  z-index: 1;
+}
+.site-live-head h1 {
+  font-size: clamp(36px, 10vw, 56px);
+}
+.site-kicker {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+.site-clock {
+  font-size: clamp(42px, 12vw, 64px);
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+.site-clock-block {
+  padding-bottom: 8px;
+}
+.site-now {
+  display: grid;
+  gap: 10px;
+}
+.site-now article {
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+.public-site.phase-day section,
+.public-site.phase-after section {
+  max-width: none;
+}
+.public-site.tone-ink .site-live-head:not(.has-image) {
+  background: #25252b;
+  color: white;
+}
+@media (max-width: 735px) {
+  .public-site.phase-day {
+    max-width: none;
+  }
 }
 .public-site p {
   margin: 0 0 8px;

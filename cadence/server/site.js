@@ -12,6 +12,25 @@ export const sectionIds = [
   'links',
 ];
 
+export const daySectionIds = ['clock', 'now', 'program', 'flash', 'seat', 'places', 'music', 'useful'];
+export const afterSectionIds = ['thanks', 'memories', 'album', 'videos', 'playlist', 'guestbook'];
+
+export const timeZones = [
+  ['Europe/Paris', 'Paris'],
+  ['Europe/Brussels', 'Bruxelles'],
+  ['Europe/Zurich', 'Zurich'],
+  ['Europe/London', 'Londres'],
+  ['Europe/Lisbon', 'Lisbonne'],
+  ['Europe/Madrid', 'Madrid'],
+  ['America/Martinique', 'Martinique'],
+  ['America/Guadeloupe', 'Guadeloupe'],
+  ['America/Cayenne', 'Cayenne'],
+  ['America/Montreal', 'Montréal'],
+  ['Pacific/Tahiti', 'Tahiti'],
+  ['Indian/Reunion', 'La Réunion'],
+  ['Pacific/Noumea', 'Nouméa'],
+];
+
 const hiddenByFormat = {
   mariage: [],
   anniversaire: ['stay'],
@@ -36,6 +55,7 @@ const stamp = (value) => typeof value === 'string' && value.length <= 40 && Numb
 export const READ_LIMIT = 60;
 export const WRITE_LIMIT = 8;
 export const PASS_DAYS = 90;
+export const timeZoneOK = (value) => timeZones.some(([zone]) => zone === value);
 
 function sha256(value) {
   function rotate(x, n) {
@@ -118,10 +138,20 @@ const https = (value) => {
 
 export function defaultSite(formatId) {
   const hidden = new Set(hiddenByFormat[formatId] || hiddenByFormat.libre);
+  const quietMusic = hidden.has('music');
   return {
     key: null,
     access: 'private',
     sections: sectionIds.map((id) => ({ id, visible: !hidden.has(id) })),
+    phases: {
+      day: daySectionIds.map((id) => ({ id, visible: !(id === 'music' && quietMusic) })),
+      after: afterSectionIds.map((id) => ({
+        id,
+        visible: id !== 'guestbook' && !(id === 'playlist' && quietMusic),
+      })),
+    },
+    live: 'auto',
+    timezone: 'Europe/Paris',
     story: '',
     practical: '',
     stay: '',
@@ -133,13 +163,47 @@ export function defaultSite(formatId) {
     coverPublished: false,
     titleFont: 'serif',
     tone: 'paper',
+    flash: '',
+    useful: '',
+    thanks: '',
+    memories: '',
+    videos: [],
   };
+}
+
+function readSections(raw, ids, fallback) {
+  if (raw === undefined) return fallback;
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set();
+  const sections = [];
+  for (const row of raw) {
+    if (!row || !ids.includes(row.id) || seen.has(row.id) || typeof row.visible !== 'boolean') return null;
+    seen.add(row.id);
+    sections.push({ id: row.id, visible: row.id === 'guestbook' ? false : row.visible });
+  }
+  for (const id of ids) if (!seen.has(id)) sections.push({ id, visible: false });
+  return sections;
+}
+
+function readVideos(raw) {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > 6) return null;
+  const videos = [];
+  for (const item of raw) {
+    if (!item || !text(item.label, 80) || !item.label.trim() || !https(item.url)) return null;
+    videos.push({ label: item.label.trim(), url: item.url });
+  }
+  return videos;
 }
 
 export function sanitizeSite(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   if (!['private', 'link'].includes(input.access)) return null;
   if (!(input.key === null || uid(input.key))) return null;
+  const live = input.live === undefined ? 'auto' : input.live;
+  if (!['auto', 'before', 'day', 'after'].includes(live)) return null;
+  const timezone = input.timezone === undefined ? 'Europe/Paris' : input.timezone;
+  if (!timeZoneOK(timezone)) return null;
   if (!Array.isArray(input.sections)) return null;
   const seen = new Set();
   const sections = [];
@@ -149,7 +213,19 @@ export function sanitizeSite(input) {
     sections.push({ id: row.id, visible: row.visible });
   }
   for (const id of sectionIds) if (!seen.has(id)) sections.push({ id, visible: false });
+  const dayFallback = daySectionIds.map((id) => ({ id, visible: id !== 'guestbook' }));
+  const afterFallback = afterSectionIds.map((id) => ({ id, visible: id !== 'guestbook' }));
+  const day = readSections(input.phases?.day, daySectionIds, dayFallback);
+  const after = readSections(input.phases?.after, afterSectionIds, afterFallback);
+  if (!day || !after) return null;
   if (!text(input.story, 2000) || !text(input.practical, 2000) || !text(input.stay, 2000)) return null;
+  const flash = input.flash === undefined ? '' : input.flash;
+  const useful = input.useful === undefined ? '' : input.useful;
+  const thanks = input.thanks === undefined ? '' : input.thanks;
+  const memories = input.memories === undefined ? '' : input.memories;
+  if (!text(flash, 2000) || !text(useful, 2000) || !text(thanks, 2000) || !text(memories, 2000)) return null;
+  const videos = readVideos(input.videos);
+  if (!videos) return null;
   if (!Array.isArray(input.links) || input.links.length > 6) return null;
   const links = [];
   for (const link of input.links) {
@@ -183,6 +259,9 @@ export function sanitizeSite(input) {
     key: input.key,
     access: input.access,
     sections,
+    phases: { day, after },
+    live,
+    timezone,
     story: input.story.trim(),
     practical: input.practical.trim(),
     stay: input.stay.trim(),
@@ -194,6 +273,11 @@ export function sanitizeSite(input) {
     titleFont: input.titleFont,
     tone: input.tone,
     coverPublished: input.coverPublished === true,
+    flash: flash.trim(),
+    useful: useful.trim(),
+    thanks: thanks.trim(),
+    memories: memories.trim(),
+    videos,
   };
 }
 
@@ -202,38 +286,90 @@ const clock = (minutes) => {
   return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
 };
 
-const visibleIds = (site) => site.sections.filter((section) => section.visible).map((section) => section.id);
+const toMinutes = (value) => {
+  const [hour, minute] = String(value).split(':').map(Number);
+  return hour * 60 + minute;
+};
+
+export function calendarDay(now, timezone) {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: timeZoneOK(timezone) ? timezone : 'Europe/Paris',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(now);
+}
+
+export function resolvePhase(date, timezone, live, now = Date.now()) {
+  if (live === 'before' || live === 'day' || live === 'after') return live;
+  if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'before';
+  const today = calendarDay(now, timezone);
+  if (today < date) return 'before';
+  if (today > date) return 'after';
+  return 'day';
+}
+
+const visibleIds = (sections) => sections.filter((section) => section.visible).map((section) => section.id);
 
 export function projectSite(event, assets = {}, preview = false) {
   const site = sanitizeSite(event?.book?.site);
   if (!site) return null;
   if (!preview && (site.access !== 'link' || !site.key)) return null;
-  const open = new Set(visibleIds(site));
+  const now = Number.isFinite(assets.now) ? assets.now : Date.now();
+  const phase =
+    preview && ['before', 'day', 'after'].includes(assets.phase)
+      ? assets.phase
+      : resolvePhase(event.date, site.timezone, site.live, now);
+  const sections = phase === 'before' ? site.sections : site.phases[phase];
+  const open = new Set(visibleIds(sections));
   const images = assets.images || {};
   const coverImage = site.cover && images[site.cover] ? images[site.cover] : '';
+  const program = [...(event.moments || [])]
+    .filter((moment) => moment && moment.name && moment.public === true)
+    .sort((a, b) => a.day - b.day || a.start - b.start)
+    .map((moment) => ({
+      name: moment.name,
+      day: moment.day,
+      start: clock(moment.start),
+      end: clock(moment.end),
+      place: moment.place || '',
+    }));
+  const running = program.filter((moment) => moment.day === 0);
+  const minuteLabel = new Intl.DateTimeFormat('en-GB', {
+    timeZone: site.timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(now);
+  const minuteNow = toMinutes(minuteLabel);
+  const current = running.find((moment) => toMinutes(moment.start) <= minuteNow && minuteNow < toMinutes(moment.end)) || null;
+  const next = running.find((moment) => toMinutes(moment.start) > minuteNow) || null;
+  const guest =
+    assets.guest &&
+    typeof assets.guest.table === 'string' &&
+    Number.isInteger(assets.guest.places) &&
+    assets.guest.places >= 0 &&
+    assets.guest.places <= 20
+      ? { table: assets.guest.table.slice(0, 80), places: assets.guest.places }
+      : null;
+  const songs = (assets.songs || [])
+    .filter((song) => song?.title && song?.artist)
+    .map((song) => ({ title: song.title, artist: song.artist }));
   const view = {
     title: event.title,
     date: event.date,
     format: assets.formatName || '',
     tone: site.tone,
     titleFont: site.titleFont,
-    sections: visibleIds(site),
+    phase,
+    timezone: site.timezone,
+    sections: visibleIds(sections),
     cover: open.has('cover')
       ? { image: coverImage, fallback: coverImage ? '' : assets.cover || '', venue: event.venue || '' }
       : null,
+    banner: phase === 'before' ? '' : coverImage || assets.cover || '',
     story: open.has('story') ? site.story : '',
-    program: open.has('program')
-      ? [...(event.moments || [])]
-          .filter((moment) => moment && moment.name && moment.public === true)
-          .sort((a, b) => a.day - b.day || a.start - b.start)
-          .map((moment) => ({
-            name: moment.name,
-            day: moment.day,
-            start: clock(moment.start),
-            end: clock(moment.end),
-            place: moment.place || '',
-          }))
-      : [],
+    program: open.has('program') || open.has('now') ? program : [],
     places: open.has('places')
       ? {
           venue: event.venue || '',
@@ -244,20 +380,24 @@ export function projectSite(event, assets = {}, preview = false) {
       : null,
     practical: open.has('practical') ? site.practical : '',
     stay: open.has('stay') ? site.stay : '',
-    gallery: open.has('gallery') ? site.gallery.filter((id) => images[id]).map((id) => images[id]) : [],
+    gallery: open.has('gallery') || open.has('album') ? site.gallery.filter((id) => images[id]).map((id) => images[id]) : [],
     team: open.has('team')
       ? (event.providers || [])
           .filter((provider) => provider?.directory && provider.name)
           .map((provider) => ({ name: provider.name, role: provider.role || '' }))
       : [],
-    music: open.has('music')
-      ? (assets.songs || [])
-          .filter((song) => song?.title && song?.artist)
-          .map((song) => ({ title: song.title, artist: song.artist }))
-      : [],
+    music: open.has('music') || open.has('playlist') ? songs : [],
     links: open.has('links') ? site.links : [],
     pot: open.has('links') ? site.pot : '',
     rsvp: open.has('rsvp'),
+    flash: open.has('flash') ? site.flash : '',
+    useful: open.has('useful') ? site.useful : '',
+    seat: open.has('seat') ? guest : null,
+    thanks: open.has('thanks') ? site.thanks : '',
+    memories: open.has('memories') ? site.memories : '',
+    videos: open.has('videos') ? site.videos : [],
+    current: open.has('now') ? current : null,
+    next: open.has('now') ? next : null,
   };
   return view;
 }
