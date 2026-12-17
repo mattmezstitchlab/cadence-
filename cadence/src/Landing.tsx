@@ -18,6 +18,7 @@ import type { MusicTools } from './music';
 import type { Guest, Room } from './management';
 import type { Controls, Format, Plan, Tab } from './model';
 import { range } from './model';
+import { cachedLaunch, deskBase, hasLocal } from './offline';
 import { publicFormats } from './catalog';
 import { previewCategories, previewMoments, previewTasks, previewTracks } from './preview-data';
 import { browserAuth } from './session';
@@ -25,6 +26,7 @@ import { accountHref, eventStartHref, validEventIntent } from './landing-routing
 import type { PreviewFeature } from './landing-routing.js';
 import './landing.css';
 import './playlist.css';
+import './landing-preview-responsive.css';
 
 const music: MusicTools = {
   pending: 0,
@@ -436,7 +438,7 @@ function FeatureScreen({ feature, plan, room }: { feature: PreviewFeature; plan:
   }
 }
 
-export function ShowcaseRoute({ feature }: { feature: PreviewFeature }) {
+export function ShowcaseRoute({ feature, embedded = false }: { feature: PreviewFeature; embedded?: boolean }) {
   const plan = useMemo(() => createPreviewPlan(), []);
   const room = useMemo(() => createPreviewRoom(), []);
   const tab: Tab =
@@ -450,8 +452,12 @@ export function ShowcaseRoute({ feature }: { feature: PreviewFeature }) {
             ? 'taches'
             : 'planning';
   const label = previewFeatures.find((item) => item.id === feature)?.label || feature;
+  const Root = embedded ? 'div' : 'main';
   return (
-    <main className="showcase-route" data-showcase={feature}>
+    <Root
+      className={'showcase-route' + (embedded ? ' showcase-route-embedded showcase-preview-scope' : '')}
+      data-showcase={feature}
+    >
       <h1 className="showcase-route-title">Aperçu CADENCE — {label}</h1>
       <MusicContext.Provider value={music}>
         <div className="showcase-inert" inert>
@@ -472,7 +478,7 @@ export function ShowcaseRoute({ feature }: { feature: PreviewFeature }) {
         </div>
       </MusicContext.Provider>
       <span className="showcase-route-label">{label} · exemple local</span>
-    </main>
+    </Root>
   );
 }
 
@@ -532,13 +538,9 @@ function ShowcaseExperience() {
                   <span className="chrome-brand">CADENCE <i /> ESPACE DE COORDINATION</span>
                   <span className="chrome-mark">{current.label}</span>
                 </div>
-                <iframe
-                  key={`desktop-${feature}`}
-                  className="showcase-iframe desktop-iframe"
-                  src={`/?vitrine=${feature}`}
-                  title={`Aperçu Cadence — ${current.label}, ordinateur`}
-                  loading="lazy"
-                />
+                <div className="showcase-preview-viewport desktop-preview-viewport">
+                  <ShowcaseRoute key={`desktop-${feature}`} feature={feature} embedded />
+                </div>
               </div>
               <div className="desktop-base" aria-hidden="true"><span /></div>
             </div>
@@ -547,13 +549,9 @@ function ShowcaseExperience() {
           <div className="device-stage mobile-stage">
             <div className="phone-frame">
               <span className="phone-camera" aria-hidden="true" />
-              <iframe
-                key={`mobile-${feature}`}
-                className="showcase-iframe mobile-iframe"
-                src={`/?vitrine=${feature}`}
-                title={`Aperçu Cadence — ${current.label}, mobile`}
-                loading="lazy"
-              />
+              <div className="showcase-preview-viewport mobile-preview-viewport">
+                <ShowcaseRoute key={`mobile-${feature}`} feature={feature} embedded />
+              </div>
               <span className="phone-home" aria-hidden="true" />
             </div>
           </div>
@@ -568,12 +566,13 @@ export function Landing() {
   const connected = useConnected();
   const formats = useFormats();
   const pending = pendingCreationIntent();
+  const offlinePack = (cachedLaunch || !navigator.onLine) && hasLocal();
   const create = eventStartHref(connected, pending);
-  const enter = connected ? '/#planning' : accountHref(pending);
-  const discover = connected ? enter : '#fonctions';
+  const enter = offlinePack ? deskBase() : connected ? '/#planning' : accountHref(pending);
+  const discover = offlinePack || connected ? enter : '#fonctions';
   const createLabel = 'Créer mon événement';
-  const enterLabel = connected ? 'Mes événements' : 'Connexion';
-  const secondaryLabel = connected ? 'Mes événements' : 'Découvrir Cadence';
+  const enterLabel = offlinePack ? 'Ouvrir le pack' : connected ? 'Mes événements' : 'Connexion';
+  const secondaryLabel = offlinePack ? 'Ouvrir le pack hors-ligne' : connected ? 'Mes événements' : 'Découvrir Cadence';
 
   return (
     <div className="landing">
