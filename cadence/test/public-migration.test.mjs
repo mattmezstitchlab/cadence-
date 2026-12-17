@@ -110,6 +110,7 @@ async function baseDatabase({ existingPublicRole = false } = {}) {
       file_size_limit bigint,
       allowed_mime_types text[]
     );
+    create table storage.objects (id text primary key, bucket_id text, name text);
     create role anon nologin nobypassrls;
     create role authenticated nologin nobypassrls;
     create role authenticator nologin noinherit nobypassrls;
@@ -124,13 +125,14 @@ async function baseDatabase({ existingPublicRole = false } = {}) {
     }
   }
   if (existingPublicRole)
-    await db.exec('create role cadence_public login inherit superuser createdb createrole replication bypassrls');
+    await db.exec("create role cadence_public login password 'discard-me-only' inherit superuser createdb createrole replication bypassrls");
   return db;
 }
 
 test('migration 0005 holds on an isolated database and never opens private tables', async () => {
   const db = await baseDatabase({ existingPublicRole: true });
   try {
+    await db.exec('grant cadence_public to authenticator');
     try {
       await db.exec(publicMigration);
     } catch (error) {
@@ -139,17 +141,17 @@ test('migration 0005 holds on an isolated database and never opens private table
 
     const role = await db.query(`
       select rolcanlogin, rolinherit, rolbypassrls, rolsuper, rolcreatedb, rolcreaterole, rolreplication,
-             rolconfig, pg_has_role('authenticator', 'cadence_public', 'member') as member,
+             rolconfig, (select rolpassword is null from pg_authid where rolname = 'cadence_public') as password_cleared,
+             pg_has_role('authenticator', 'cadence_public', 'member') as authenticator_member,
+             has_database_privilege('cadence_public', current_database(), 'CONNECT') as database_connect,
+             has_database_privilege('cadence_public', current_database(), 'CREATE') as database_create,
+             has_database_privilege('cadence_public', current_database(), 'TEMPORARY') as database_temp,
              (select count(*)::int from pg_db_role_setting where setrole = 'cadence_public'::regrole) as database_settings,
-             (select admin_option from pg_auth_members where roleid = 'cadence_public'::regrole and member = 'authenticator'::regrole) as admin_option,
-             (select inherit_option from pg_auth_members where roleid = 'cadence_public'::regrole and member = 'authenticator'::regrole) as inherit_option,
-             (select set_option from pg_auth_members where roleid = 'cadence_public'::regrole and member = 'authenticator'::regrole) as set_option,
-             (select count(*)::int from pg_auth_members where member = 'cadence_public'::regrole) as parent_roles,
-             (select count(*)::int from pg_auth_members where roleid = 'cadence_public'::regrole and member <> 'authenticator'::regrole) as extra_members
+             (select count(*)::int from pg_auth_members where member = 'cadence_public'::regrole or roleid = 'cadence_public'::regrole) as memberships
       from pg_roles where rolname = 'cadence_public'
     `);
     assert.deepEqual(role.rows[0], {
-      rolcanlogin: false,
+      rolcanlogin: true,
       rolinherit: false,
       rolbypassrls: false,
       rolsuper: false,
@@ -157,22 +159,22 @@ test('migration 0005 holds on an isolated database and never opens private table
       rolcreaterole: false,
       rolreplication: false,
       rolconfig: null,
+      password_cleared: true,
+      authenticator_member: false,
+      database_connect: true,
+      database_create: false,
+      database_temp: false,
       database_settings: 0,
-      member: true,
-      admin_option: false,
-      inherit_option: false,
-      set_option: true,
-      parent_roles: 0,
-      extra_members: 0,
+      memberships: 0,
     });
 
     const functions = await db.query(`
       select proname, prosecdef, proconfig::text as config, pg_get_userbyid(proowner) as owner
       from pg_proc
-      where proname in ('cadence_public_site', 'cadence_public_rsvp', 'consume_quota')
+      where proname in ('cadence_public_site', 'cadence_public_rsvp', 'cadence_public_consume_quota', 'consume_quota')
       order by proname
     `);
-    assert.equal(functions.rows.length, 3);
+    assert.equal(functions.rows.length, 4);
     for (const row of functions.rows) {
       assert.equal(row.prosecdef, true, row.proname);
       assert.notEqual(row.owner, 'cadence_public', row.proname);
@@ -185,13 +187,17 @@ test('migration 0005 holds on an isolated database and never opens private table
       select
         has_function_privilege('cadence_public', 'public.cadence_public_site(text,text)', 'execute') as site,
         has_function_privilege('cadence_public', 'public.cadence_public_rsvp(text,text,text)', 'execute') as rsvp,
-        has_function_privilege('cadence_public', 'public.consume_quota(text,timestamptz,integer)', 'execute') as quota,
+        has_function_privilege('cadence_public', 'public.cadence_public_consume_quota(text,text,inet)', 'execute') as public_quota,
+        has_function_privilege('cadence_public', 'public.consume_quota(text,timestamptz,integer)', 'execute') as legacy_quota,
         has_function_privilege('cadence_stranger', 'public.cadence_public_site(text,text)', 'execute') as stranger,
-        has_function_privilege('cadence_stranger', 'public.consume_quota(text,timestamptz,integer)', 'execute') as stranger_quota,
+        has_function_privilege('cadence_stranger', 'public.cadence_public_consume_quota(text,text,inet)', 'execute') as stranger_public_quota,
         has_function_privilege('service_role', 'public.consume_quota(text,timestamptz,integer)', 'execute') as service_quota,
+        has_function_privilege('service_role', 'public.cadence_public_consume_quota(text,text,inet)', 'execute') as service_public_quota,
         has_function_privilege('anon', 'public.cadence_public_rsvp(text,text,text)', 'execute') as anon,
+        has_function_privilege('anon', 'public.cadence_public_consume_quota(text,text,inet)', 'execute') as anon_public_quota,
         has_function_privilege('anon', 'public.consume_quota(text,timestamptz,integer)', 'execute') as anon_quota,
         has_function_privilege('authenticated', 'public.cadence_public_site(text,text)', 'execute') as authenticated,
+        has_function_privilege('authenticated', 'public.cadence_public_consume_quota(text,text,inet)', 'execute') as authenticated_public_quota,
         has_function_privilege('authenticated', 'public.consume_quota(text,timestamptz,integer)', 'execute') as authenticated_quota,
         has_function_privilege('cadence_public', 'public.handle_new_user()', 'execute') as unapproved_function,
         has_table_privilege('cadence_public', 'public.events', 'select') as events,
@@ -199,6 +205,7 @@ test('migration 0005 holds on an isolated database and never opens private table
         has_table_privilege('cadence_public', 'public.event_public_covers', 'select') as covers,
         has_table_privilege('cadence_public', 'public.request_limits', 'select') as limits,
         has_table_privilege('cadence_public', 'storage.buckets', 'select') as storage_table,
+        has_table_privilege('cadence_public', 'storage.objects', 'select') as storage_objects,
         has_schema_privilege('cadence_public', 'public', 'usage') as public_usage,
         has_schema_privilege('cadence_public', 'public', 'create') as public_create,
         has_schema_privilege('cadence_public', 'storage', 'usage') as storage,
@@ -207,13 +214,17 @@ test('migration 0005 holds on an isolated database and never opens private table
     assert.deepEqual(privileges.rows[0], {
       site: true,
       rsvp: true,
-      quota: true,
+      public_quota: true,
+      legacy_quota: false,
       stranger: false,
-      stranger_quota: false,
+      stranger_public_quota: false,
       service_quota: true,
+      service_public_quota: false,
       anon: false,
+      anon_public_quota: false,
       anon_quota: false,
       authenticated: false,
+      authenticated_public_quota: false,
       authenticated_quota: false,
       unapproved_function: false,
       events: false,
@@ -221,6 +232,7 @@ test('migration 0005 holds on an isolated database and never opens private table
       covers: false,
       limits: false,
       storage_table: false,
+      storage_objects: false,
       public_usage: true,
       public_create: false,
       storage: false,
@@ -271,8 +283,14 @@ test('migration 0005 holds on an isolated database and never opens private table
     }
     await denied('cadence_public', 'select * from public.events');
     await denied('cadence_public', 'select * from public.event_seating');
+    await denied('cadence_public', 'select * from public.event_guests');
+    await denied('cadence_public', 'select * from public.event_access');
+    await denied('cadence_public', 'select * from public.event_playlists');
+    await denied('cadence_public', 'select * from public.profiles');
     await denied('cadence_public', 'select * from public.event_public_covers');
+    await denied('cadence_public', 'select * from public.request_limits');
     await denied('cadence_public', 'select * from storage.buckets');
+    await denied('cadence_public', 'select * from storage.objects');
 
     await db.query(
       `insert into public.events
@@ -298,6 +316,29 @@ test('migration 0005 holds on an isolated database and never opens private table
       eventId,
       JSON.stringify([{ title: 'Aube', artist: 'Duo', author: 'secret-author', url: 'https://hidden.example/song' }]),
     ]);
+
+    for (const invalidAnswer of [null, 'maybe']) {
+      const rejected = await asRole('cadence_public', () =>
+        db.query('select public.cadence_public_rsvp($1, $2, $3::text) as result', [key, raw, invalidAnswer]),
+      );
+      assert.equal(rejected.rows[0].result, null);
+    }
+    const untouched = await db.query(`select people, journal, revision from public.event_seating where event_id = $1`, [eventId]);
+    assert.equal(untouched.rows[0].revision, 1);
+    assert.deepEqual(json(untouched.rows[0].journal), []);
+
+    const otherView = json(
+      (
+        await asRole('cadence_public', () =>
+          db.query(`select public.cadence_public_site($1, $2) as view`, [otherKey, otherRaw]),
+        )
+      ).rows[0].view,
+    );
+    assert.equal(otherView.title, 'Autre');
+    assert.equal(otherView.rsvp, true);
+    assert.equal(otherView.greeting, 'Noé');
+    assert.equal(JSON.stringify(otherView).includes('Camille et Adrien'), false);
+    assert.equal(JSON.stringify(otherView).includes('noe@example.test'), false);
 
     const closed = json(
       (
@@ -355,6 +396,38 @@ test('migration 0005 holds on an isolated database and never opens private table
     );
     assert.equal(hashed.rsvp, false);
 
+    await db.query(
+      `update public.events set providers = providers #- '{book,site,passes,0,expiresAt}' where id = $1`,
+      [eventId],
+    );
+    const missingExpiry = await asRole('cadence_public', () =>
+      db.query(`select public.cadence_public_rsvp($1, $2, 'confirmed') as result`, [key, raw]),
+    );
+    assert.equal(missingExpiry.rows[0].result, null);
+    const missingExpiryView = json(
+      (await asRole('cadence_public', () => db.query(`select public.cadence_public_site($1, $2) as view`, [key, raw]))).rows[0].view,
+    );
+    assert.equal(missingExpiryView.rsvp, false);
+    await db.query(
+      `update public.events set providers = jsonb_set(providers, '{book,site,passes,0,expiresAt}', '"not-a-timestamp"') where id = $1`,
+      [eventId],
+    );
+    const malformedExpiry = await asRole('cadence_public', () =>
+      db.query(`select public.cadence_public_rsvp($1, $2, 'confirmed') as result`, [key, raw]),
+    );
+    assert.equal(malformedExpiry.rows[0].result, null);
+    await db.query(
+      `update public.events set providers = jsonb_set(providers, '{book,site,passes,0,expiresAt}', '"infinity"') where id = $1`,
+      [eventId],
+    );
+    const infiniteExpiry = await asRole('cadence_public', () =>
+      db.query(`select public.cadence_public_rsvp($1, $2, 'confirmed') as result`, [key, raw]),
+    );
+    assert.equal(infiniteExpiry.rows[0].result, null);
+    const infiniteExpiryView = json(
+      (await asRole('cadence_public', () => db.query(`select public.cadence_public_site($1, $2) as view`, [key, raw]))).rows[0].view,
+    );
+    assert.equal(infiniteExpiryView.rsvp, false);
     await db.query(
       `update public.events set providers = jsonb_set(providers, '{book,site,passes,0,expiresAt}', '"2000-01-01T00:00:00.000Z"') where id = $1`,
       [eventId],
@@ -452,26 +525,67 @@ test('migration 0005 holds on an isolated database and never opens private table
     );
     assert.equal(stale.affectedRows, 0);
 
-    const windowStart = '2026-12-17T18:00:00Z';
-    const firstQuota = await asRole('cadence_public', () =>
-      db.query(`select public.consume_quota($1, $2::timestamptz, $3) as hits`, ['site-read:event-1', windowStart, 2]),
-    );
-    const secondQuota = await asRole('cadence_public', () =>
-      db.query(`select public.consume_quota($1, $2::timestamptz, $3) as hits`, ['site-read:event-1', windowStart, 2]),
-    );
-    assert.equal(Number(firstQuota.rows[0].hits), 1);
-    assert.equal(Number(secondQuota.rows[0].hits), 2);
+    const quotaArgs = await db.query(`
+      select pg_get_function_identity_arguments(
+        'public.cadence_public_consume_quota(text,text,inet)'::regprocedure
+      ) as args
+    `);
+    assert.equal(quotaArgs.rows[0].args, 'scope_key text, site_key text, client_address inet');
+    const readBucket = `site-read:${key}:${'203.0.113.10'}`;
+    for (let hit = 1; hit <= 60; hit++) {
+      const result = await asRole('cadence_public', () =>
+        db.query(
+          'select public.cadence_public_consume_quota($1, $2, $3::inet) as hits',
+          ['site-read', key, '203.0.113.10'],
+        ),
+      );
+      assert.equal(Number(result.rows[0].hits), hit);
+    }
     await asRole('cadence_public', () =>
       assert.rejects(
-        () => db.query(`select public.consume_quota($1, $2::timestamptz, $3)`, ['site-read:event-1', windowStart, 2]),
+        () => db.query('select public.cadence_public_consume_quota($1, $2, $3::inet)', ['site-read', key, '203.0.113.10']),
         (error) => {
-          assert.match(`${error.code || ''} ${error.message || error}`, /P0001|quota/i);
+          assert.equal(error.code, 'P0001');
           return true;
         },
       ),
     );
-    const hits = await db.query(`select hits from public.request_limits where bucket = 'site-read:event-1'`);
-    assert.equal(hits.rows[0].hits, 2);
+    const readHits = await db.query('select hits from public.request_limits where bucket = $1', [readBucket]);
+    assert.equal(readHits.rows[0].hits, 60);
+
+    for (let hit = 1; hit <= 8; hit++) {
+      const result = await asRole('cadence_public', () =>
+        db.query(
+          'select public.cadence_public_consume_quota($1, $2, $3::inet) as hits',
+          ['site-write', key, '203.0.113.11'],
+        ),
+      );
+      assert.equal(Number(result.rows[0].hits), hit);
+    }
+    await asRole('cadence_public', () =>
+      assert.rejects(
+        () => db.query('select public.cadence_public_consume_quota($1, $2, $3::inet)', ['site-write', key, '203.0.113.11']),
+        (error) => {
+          assert.equal(error.code, 'P0001');
+          return true;
+        },
+      ),
+    );
+    for (const params of [
+      ['admin', key, '203.0.113.12'],
+      ['site-read', 'not-a-uuid', '203.0.113.12'],
+      ['site-read', key, '203.0.113.0/24'],
+    ]) {
+      await asRole('cadence_public', () =>
+        assert.rejects(
+          () => db.query('select public.cadence_public_consume_quota($1, $2, $3::inet)', params),
+          (error) => {
+            assert.equal(error.code, 'P0001');
+            return true;
+          },
+        ),
+      );
+    }
     await denied('cadence_public', 'select hits from public.request_limits');
 
     await db.query(
@@ -508,7 +622,7 @@ test('migration 0005 fails closed on an unexpected role-membership path', async 
   const db = await baseDatabase();
   try {
     await db.exec('create role cadence_public login; grant anon to cadence_public');
-    await assert.rejects(() => db.exec(publicMigration), /cadence_public must not be a member of another role/);
+    await assert.rejects(() => db.exec(publicMigration), /cadence_public must not have role memberships/);
   } finally {
     await db.close();
   }
@@ -549,7 +663,7 @@ test('migration 0005 revokes inherited PUBLIC quota execution but keeps service_
       anon: false,
       authenticated: false,
       service_role: true,
-      cadence_public: true,
+      cadence_public: false,
     });
   } finally {
     await db.close();

@@ -4,11 +4,18 @@
   "main": "worker/public.js",
   "compatibility_date": "2026-12-16",
   "compatibility_flags": ["nodejs_compat"],
-  // Worker séparé. Ne pas déployer et ne pas lui donner la clé service_role.
-  // Aucune route DNS n'est déclarée ici.
+  // Provision Hyperdrive for the direct Supabase PostgreSQL endpoint before deployment.
+  // Replace this non-secret sentinel with the created Hyperdrive config ID; never add credentials here.
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "REPLACE_WITH_HYPERDRIVE_CONFIG_ID"
+    }
+  ],
+  // Worker séparé. Aucun secret Supabase ni rôle d'administration n'est utilisé ici.
+  // Aucune route DNS n'est déclarée; workers.dev et les URL de preview restent fermés.
   "workers_dev": false,
   "preview_urls": false,
-  "keep_vars": true,
   "assets": {
     "directory": "./dist-public",
     "binding": "ASSETS",

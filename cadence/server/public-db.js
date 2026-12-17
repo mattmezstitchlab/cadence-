@@ -1,31 +1,38 @@
-import { createClient } from '@supabase/supabase-js';
-import { Buffer } from 'node:buffer';
+import { Client } from 'pg';
 
-function claimedRole(key) {
-  const parts = String(key || '').split('.');
-  if (parts.length !== 3 || parts.some((part) => part.length === 0)) return '';
+export function publicConnectionString(env) {
+  const value = typeof env?.HYPERDRIVE?.connectionString === 'string' ? env.HYPERDRIVE.connectionString.trim() : '';
+  if (!value) return '';
   try {
-    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString());
-    return payload && typeof payload.role === 'string' ? payload.role : '';
+    const url = new URL(value);
+    if (!['postgres:', 'postgresql:'].includes(url.protocol)) return '';
+    if (decodeURIComponent(url.username) !== 'cadence_public' || !url.hostname || !url.password) return '';
+    return value;
   } catch {
     return '';
   }
 }
 
-export function openPublic(env) {
-  const url = typeof env?.NEXT_PUBLIC_SUPABASE_URL === 'string' ? env.NEXT_PUBLIC_SUPABASE_URL.trim() : '';
-  const key = typeof env?.SUPABASE_PUBLIC_KEY === 'string' ? env.SUPABASE_PUBLIC_KEY.trim() : '';
-  const service = typeof env?.SUPABASE_SERVICE_ROLE_KEY === 'string' ? env.SUPABASE_SERVICE_ROLE_KEY.trim() : '';
-  if (!url || !key || key === service) return null;
-  if (key.startsWith('sb_secret_') || key.startsWith('sb_publishable_')) return null;
-  if (claimedRole(key) !== 'cadence_public') return null;
+export async function openPublic(env, ClientType = Client) {
+  const connectionString = publicConnectionString(env);
+  if (!connectionString) return null;
+
+  const client = new ClientType({
+    connectionString,
+    application_name: 'cadence-public',
+    connectionTimeoutMillis: 5000,
+    query_timeout: 8000,
+  });
   try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== 'https:' || !parsed.hostname.endsWith('.supabase.co')) return null;
-    return createClient(parsed.origin, key, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-  } catch {
-    return null;
+    await client.connect();
+    const identity = await client.query('select current_user as role');
+    if (identity.rows[0]?.role !== 'cadence_public') {
+      await client.end().catch(() => {});
+      return null;
+    }
+    return client;
+  } catch (error) {
+    await client.end().catch(() => {});
+    throw error;
   }
 }

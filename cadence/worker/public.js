@@ -1,6 +1,5 @@
-import { quotaBucket, quotaWindow } from '../server/links.js';
 import { openPublic } from '../server/public-db.js';
-import { READ_LIMIT, WRITE_LIMIT, uid as siteUid } from '../server/site.js';
+import { uid as siteUid } from '../server/site.js';
 
 const jsonHeaders = {
   'content-type': 'application/json; charset=utf-8',
@@ -31,48 +30,82 @@ export function allowed(method, pathname) {
   return allowedAsset(pathname);
 }
 
-async function quota(client, request, scope, id, max) {
-  const address = request.headers.get('cf-connecting-ip') || 'local';
-  const { error } = await client.rpc('consume_quota', {
-    bucket_key: quotaBucket(scope, id, address),
-    window_start: quotaWindow(),
-    max_hits: max,
-  });
-  if (!error) return null;
-  const message = `${error.message || ''} ${error.details || ''}`;
-  if (error.code === 'P0001' || message.includes('quota')) return json(429, 'Trop de demandes. Réessayez plus tard.');
-  return json(503, 'Publication non configurée.');
+async function quota(client, request, scope, key) {
+  const address = (request.headers.get('cf-connecting-ip') || '127.0.0.1').trim().slice(0, 64);
+  try {
+    await client.query(
+      'select public.cadence_public_consume_quota($1::text, $2::text, $3::inet)',
+      [scope, key, address],
+    );
+    return null;
+  } catch (error) {
+    if (error?.code === 'P0001') return json(429, 'Trop de demandes. Réessayez plus tard.');
+    return json(503, 'Publication non configurée.');
+  }
 }
 
-async function siteApi(request, env) {
-  const client = openPublic(env);
-  if (!client) return json(503, 'Publication non configurée.');
+export async function handleSite(request, env, open = openPublic) {
   const url = new URL(request.url);
-  const body = request.method === 'POST' ? await request.json().catch(() => null) : null;
-  const key = request.method === 'GET' ? url.searchParams.get('key') : body?.key;
-  const invite = request.method === 'GET' ? url.searchParams.get('invite') : body?.invite;
-  const limited = await quota(
-    client,
-    request,
-    request.method === 'GET' ? 'site-read' : 'site-write',
-    siteUid(key) ? key : 'invalid',
-    request.method === 'GET' ? READ_LIMIT : WRITE_LIMIT,
-  );
-  if (limited) return limited;
-  if (!siteUid(key)) return json(404, 'Lien invalide.');
-  if (request.method === 'GET') {
-    const { data, error } = await client.rpc('cadence_public_site', { site_key: key, invite_token: invite || null });
-    if (error || !data) return json(404, 'Lien invalide.');
-    return new Response(JSON.stringify(data), { status: 200, headers: jsonHeaders });
+  const method = request.method.toUpperCase();
+  let body = null;
+  if (method === 'POST') {
+    const raw = await request.text().catch(() => '');
+    if (raw.length > 4096) return json(413, 'Réponse trop volumineuse.');
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      return json(400, 'Réponse invalide.');
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return json(400, 'Réponse invalide.');
+    if (body.status !== 'confirmed' && body.status !== 'declined') return json(400, 'Réponse invalide.');
   }
-  const { data, error } = await client.rpc('cadence_public_rsvp', {
-    site_key: key,
-    invite_token: invite || '',
-    answer: body?.status,
-  });
-  if (isRsvpConflict(error)) return json(409, 'Réponse en conflit. Réessayez.');
-  if (error || !data?.ok) return json(404, 'Lien invalide.');
-  return new Response(JSON.stringify({ ok: true }), { status: 200, headers: jsonHeaders });
+
+  let client;
+  try {
+    client = await open(env);
+  } catch {
+    return json(503, 'Publication non configurée.');
+  }
+  if (!client) return json(503, 'Publication non configurée.');
+
+  try {
+    const key = method === 'GET' ? url.searchParams.get('key') : body.key;
+    const invite = method === 'GET' ? url.searchParams.get('invite') : body.invite;
+    const scope = method === 'GET' ? 'site-read' : 'site-write';
+    const quotaKey = siteUid(key) ? key.toLowerCase() : 'invalid';
+    const limited = await quota(client, request, scope, quotaKey);
+    if (limited) return limited;
+    if (!siteUid(key)) return json(404, 'Lien invalide.');
+
+    if (method === 'GET') {
+      try {
+        const { rows } = await client.query(
+          'select public.cadence_public_site($1::text, $2::text) as view',
+          [key, typeof invite === 'string' ? invite : null],
+        );
+        const view = rows[0]?.view;
+        if (!view) return json(404, 'Lien invalide.');
+        return new Response(JSON.stringify(view), { status: 200, headers: jsonHeaders });
+      } catch {
+        return json(503, 'Publication non configurée.');
+      }
+    }
+
+    try {
+      const { rows } = await client.query(
+        'select public.cadence_public_rsvp($1::text, $2::text, $3::text) as result',
+        [key, typeof invite === 'string' ? invite : '', body.status],
+      );
+      if (!rows[0]?.result?.ok) return json(404, 'Lien invalide.');
+      return new Response(JSON.stringify({ ok: true }), { status: 200, headers: jsonHeaders });
+    } catch (error) {
+      if (isRsvpConflict(error)) return json(409, 'Réponse en conflit. Réessayez.');
+      if (error?.code === 'P0001') return json(429, 'Trop de demandes. Réessayez plus tard.');
+      return json(503, 'Publication non configurée.');
+    }
+  } finally {
+    await client.end().catch(() => {});
+  }
 }
 
 export default {
@@ -80,11 +113,12 @@ export default {
     const url = new URL(request.url);
     const method = request.method.toUpperCase();
     if (!allowed(method, url.pathname)) {
-      return json(method === 'GET' || method === 'HEAD' || url.pathname.startsWith('/api/') ? 404 : 405, method === 'GET' || method === 'HEAD' || url.pathname.startsWith('/api/') ? 'Introuvable.' : 'Méthode non autorisée.');
+      const notFound = method === 'GET' || method === 'HEAD' || url.pathname.startsWith('/api/');
+      return json(notFound ? 404 : 405, notFound ? 'Introuvable.' : 'Méthode non autorisée.');
     }
     if (url.pathname === '/api/site') {
       if (method === 'OPTIONS') return new Response(null, { status: 204, headers: jsonHeaders });
-      return siteApi(request, env);
+      return handleSite(request, env);
     }
     const assetUrl = new URL(request.url);
     if (assetUrl.pathname === '/') assetUrl.pathname = '/site.html';

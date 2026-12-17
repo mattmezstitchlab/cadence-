@@ -147,7 +147,9 @@ test('an RSVP requires a guest token and never creates an unknown guest', () => 
 
 test('the editor stays inside the event and the public page is separate', () => {
   const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
-  const api = readFileSync(new URL('../api/site.js', import.meta.url), 'utf8');
+  const publicWorker = readFileSync(new URL('../worker/public.js', import.meta.url), 'utf8');
+  const mainWorker = readFileSync(new URL('../worker/index.js', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../migrations/proposed/0005_public_site.sql', import.meta.url), 'utf8');
   const editor = readFileSync(new URL('../src/Minisite.tsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../src/site.css', import.meta.url), 'utf8');
   assert.match(app, /Landing, ShowcaseRoute/);
@@ -162,11 +164,11 @@ test('the editor stays inside the event and the public page is separate', () => 
   assert.match(editor, /Ordinateur/);
   assert.match(editor, /Mobile/);
   assert.match(css, /\.site-frame\.mobile/);
-  assert.match(api, /projectSite/);
-  assert.match(api, /event_public_covers/);
-  assert.doesNotMatch(api, /cadence-files/);
-  assert.doesNotMatch(api, /budget/);
-  assert.match(api, /saveRoom/);
+  assert.match(publicWorker, /cadence_public_site/);
+  assert.match(publicWorker, /cadence_public_rsvp/);
+  assert.match(sql, /event_public_covers/);
+  assert.doesNotMatch(sql, /grant[^;]*cadence-files/i);
+  assert.match(mainWorker, /['"]\/api\/site['"]:\s*site/);
   assert.match(editor, /hashToken/);
   assert.match(editor, /coverPublished/);
   assert.doesNotMatch(editor, /invite=\$\{pass\.token\}/);

@@ -1,17 +1,19 @@
 -- PROPOSITION À VALIDER. Ne pas appliquer sur la base active sans accord explicite.
--- Le rôle cadence_public reçoit uniquement USAGE sur public et EXECUTE sur les trois
--- fonctions listées en fin de migration. Il ne devient propriétaire d'aucun objet.
--- PostgREST ne peut l'incarner que si authenticator en est membre et si le JWT
--- vérifié par la Gateway porte role=cadence_public.
--- Le JWT envisagé est HS256, {"role":"cadence_public","iss":"supabase","exp":...},
--- signé avec le secret JWT du projet (jamais service_role). C'est une hypothèse à
--- valider avec les clés de signature actives et la Gateway du projet avant activation.
--- Ne pas générer de jeton/secret réel ni utiliser sb_secret_/sb_publishable_ ici.
--- Coupure immédiate proposée : REVOKE cadence_public FROM authenticator.
--- Ne pas régénérer le secret JWT du projet : cela peut invalider les sessions.
--- SECURITY DEFINER reste propriété du rôle de migration; EXECUTE est intentionnellement
--- accordé à cadence_public uniquement pour cadence_public_site, cadence_public_rsvp
--- et consume_quota. Ne pas lui transférer la propriété des fonctions.
+-- Le Worker cadence-public se connecte directement à PostgreSQL via Cloudflare Hyperdrive;
+-- il n'utilise ni PostgREST, ni JWT, ni le secret HS256 historique, ni une clé Supabase.
+-- cadence_public est un LOGIN NOINHERIT sans appartenance à d'autres rôles; son mot de
+-- passe est défini séparément, puis conservé uniquement dans la configuration Hyperdrive.
+-- Le rôle reçoit USAGE sur public et EXECUTE sur les trois fonctions listées en fin de
+-- migration. Il ne possède aucun objet et n'a pas de droits directs sur les tables.
+-- Cette migration efface tout mot de passe préexistant; la nouvelle valeur est définie
+-- séparément, jamais incluse ici. Les clés de signature ECC Supabase restent inchangées.
+-- Ne jamais installer de service_role ou de clé API dans cadence-public.
+-- Hyperdrive vise le direct endpoint Supabase; ne pas intercaler Supavisor/transaction pooler.
+-- Cette base Cadence étant dédiée, la migration retire TEMPORARY de PUBLIC au niveau DB
+-- (qui l'accorde actuellement à cadence_public, anon, authenticated et service_role),
+-- puis accorde CONNECT explicitement à cadence_public. Vérifier cet impact avant application.
+-- SECURITY DEFINER reste propriété du rôle de migration; cadence_public n'obtient que
+-- EXECUTE sur cadence_public_site, cadence_public_rsvp et cadence_public_consume_quota.
 -- Les jetons RSVP sont stockés sous forme d'empreintes SHA-256. La couverture publique
 -- est une copie distincte; le bucket privé cadence-files ne s'ouvre pas à ce rôle.
 
@@ -37,30 +39,28 @@ declare
   authenticator_role oid;
 begin
   if not exists (select 1 from pg_roles where rolname = 'cadence_public') then
-    create role cadence_public nologin noinherit nobypassrls;
+    create role cadence_public login noinherit nobypassrls;
   end if;
 
-  -- Harden attributes on every run, including a pre-existing role.
+  -- Hyperdrive authenticates directly as this restricted database role.
   alter role cadence_public
-    with nosuperuser nocreatedb nocreaterole noinherit nologin noreplication nobypassrls;
+    with login password null nosuperuser nocreatedb nocreaterole noinherit noreplication nobypassrls;
   alter role cadence_public reset all;
 
   select oid into public_role from pg_roles where rolname = 'cadence_public';
   select oid into authenticator_role from pg_roles where rolname = 'authenticator';
-  if authenticator_role is null then
-    raise exception 'authenticator is required for the cadence_public role';
+
+  -- Clean up the abandoned PostgREST/JWT proposal if it was tried in a staging DB.
+  if authenticator_role is not null and exists (
+    select 1 from pg_auth_members where roleid = public_role and member = authenticator_role
+  ) then
+    execute 'revoke cadence_public from authenticator';
   end if;
 
-  -- Do not silently inherit, SET ROLE into, or delegate the public role to
-  -- anything except the PostgREST authenticator. Stop for manual review.
-  if exists (select 1 from pg_auth_members where member = public_role) then
-    raise exception 'cadence_public must not be a member of another role';
-  end if;
   if exists (
-    select 1 from pg_auth_members
-    where roleid = public_role and member <> authenticator_role
+    select 1 from pg_auth_members where member = public_role or roleid = public_role
   ) then
-    raise exception 'only authenticator may be a member of cadence_public';
+    raise exception 'cadence_public must not have role memberships';
   end if;
   if exists (
     select 1 from pg_shdepend
@@ -76,11 +76,24 @@ begin
   ) then
     raise exception 'cadence_public has unexpected default privileges; inspect and remove them before migration';
   end if;
-
-  grant cadence_public to authenticator with inherit false, set true;
-  revoke admin option for cadence_public from authenticator;
 end
 $role$;
+
+do $database_acl$
+begin
+  -- The inspected project grants CONNECT and TEMPORARY to PUBLIC. Hyperdrive needs
+  -- CONNECT; this least-privilege login does not need to create temporary tables.
+  execute format('revoke all on database %I from cadence_public', current_database());
+  execute format('revoke temporary on database %I from public', current_database());
+  execute format('grant connect on database %I to cadence_public', current_database());
+end
+$database_acl$;
+
+-- Fail closed on pre-existing duplicate active links and enforce one event per link.
+create unique index if not exists events_public_site_key_unique
+  on public.events (lower(providers #>> '{book,site,key}'))
+  where providers #>> '{book,site,access}' = 'link'
+    and providers #>> '{book,site,key}' ~* '^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$';
 
 create table if not exists public.event_public_covers (
   event_id text primary key references public.events (id) on delete cascade,
@@ -125,14 +138,14 @@ begin
   end if;
   select count(*) into matches
   from public.events
-  where providers #>> '{book,site,key}' = site_key
+  where lower(providers #>> '{book,site,key}') = lower(site_key)
     and providers #>> '{book,site,access}' = 'link';
   if matches <> 1 then
     return null;
   end if;
   select * into event
   from public.events
-  where providers #>> '{book,site,key}' = site_key
+  where lower(providers #>> '{book,site,key}') = lower(site_key)
     and providers #>> '{book,site,access}' = 'link';
   site := event.providers #> '{book,site}';
   select coalesce(array_agg(section->>'id'), array[]::text[]) into open
@@ -164,8 +177,14 @@ begin
         from jsonb_array_elements(coalesce(site->'passes', '[]'::jsonb)) pass
         where pass->>'token' = digest
           and coalesce(pass->>'revokedAt', '') = ''
-          and pass->>'expiresAt' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
-          and (pass->>'expiresAt')::timestamptz > now()
+          and case
+            when pass->>'expiresAt' is not null
+              and btrim(pass->>'expiresAt') <> ''
+              and pg_catalog.pg_input_is_valid(pass->>'expiresAt', 'timestamp with time zone')
+            then pg_catalog.isfinite((pass->>'expiresAt')::timestamptz)
+              and (pass->>'expiresAt')::timestamptz > clock_timestamp()
+            else false
+          end
         limit 1
       )
     limit 1;
@@ -237,8 +256,9 @@ declare
   seating public.event_seating%rowtype;
   written integer;
   digest text;
+  expires_at timestamptz;
 begin
-  if answer not in ('confirmed', 'declined') then
+  if answer is null or answer not in ('confirmed', 'declined') then
     return null;
   end if;
   if site_key is null or invite_token is null
@@ -248,15 +268,19 @@ begin
   end if;
   select count(*) into matches
   from public.events
-  where providers #>> '{book,site,key}' = site_key
+  where lower(providers #>> '{book,site,key}') = lower(site_key)
     and providers #>> '{book,site,access}' = 'link';
   if matches <> 1 then
     return null;
   end if;
   select * into event
   from public.events
-  where providers #>> '{book,site,key}' = site_key
-    and providers #>> '{book,site,access}' = 'link';
+  where lower(providers #>> '{book,site,key}') = lower(site_key)
+    and providers #>> '{book,site,access}' = 'link'
+  for update;
+  if not found then
+    return null;
+  end if;
   site := event.providers #> '{book,site}';
   if not exists (
     select 1 from jsonb_array_elements(coalesce(site->'sections', '[]'::jsonb)) section
@@ -269,10 +293,17 @@ begin
   from jsonb_array_elements(coalesce(site->'passes', '[]'::jsonb)) item
   where item->>'token' = digest
   limit 1;
-  if pass is null
-     or coalesce(pass->>'revokedAt', '') <> ''
-     or pass->>'expiresAt' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
-     or (pass->>'expiresAt')::timestamptz <= now() then
+  if pass is null or coalesce(pass->>'revokedAt', '') <> '' then
+    return null;
+  end if;
+  if pass->>'expiresAt' is null or btrim(pass->>'expiresAt') = '' then
+    return null;
+  end if;
+  if not pg_catalog.pg_input_is_valid(pass->>'expiresAt', 'timestamp with time zone') then
+    return null;
+  end if;
+  expires_at := (pass->>'expiresAt')::timestamptz;
+  if not pg_catalog.isfinite(expires_at) or expires_at <= clock_timestamp() then
     return null;
   end if;
   select * into seating from public.event_seating where event_id = event.id;
@@ -366,6 +397,60 @@ begin
 end;
 $quota$;
 
+-- The invited Worker cannot choose a bucket, window or limit. PostgreSQL pins the
+-- accepted scopes, per-hour window and limits (60 reads / 8 RSVP writes).
+create or replace function public.cadence_public_consume_quota(
+  scope_key text,
+  site_key text,
+  client_address inet
+)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $public_quota$
+declare
+  max_hits integer;
+  bucket_key text;
+  window_start timestamptz;
+  current_hits integer;
+begin
+  if scope_key is null or scope_key not in ('site-read', 'site-write') then
+    raise exception 'quota' using errcode = 'P0001';
+  end if;
+  if site_key is null
+     or (site_key <> 'invalid' and site_key !~* '^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$') then
+    raise exception 'quota' using errcode = 'P0001';
+  end if;
+  if client_address is null
+     or (family(client_address) = 4 and masklen(client_address) <> 32)
+     or (family(client_address) = 6 and masklen(client_address) <> 128) then
+    raise exception 'quota' using errcode = 'P0001';
+  end if;
+
+  max_hits := case scope_key when 'site-read' then 60 else 8 end;
+  bucket_key := scope_key || ':' ||
+    case when site_key = 'invalid' then 'invalid' else lower(site_key) end || ':' ||
+    host(client_address);
+  window_start := date_trunc('hour', clock_timestamp() at time zone 'UTC') at time zone 'UTC';
+
+  execute
+    'insert into public.request_limits as limits (bucket, window_start, hits)
+     values ($1, $2, 1)
+     on conflict (bucket, window_start)
+     do update set hits = limits.hits + 1
+     returning hits'
+    into current_hits
+    using bucket_key, window_start;
+  if current_hits > max_hits then
+    raise exception 'quota' using errcode = 'P0001';
+  end if;
+  return current_hits;
+end;
+$public_quota$;
+
+revoke all on function public.cadence_public_consume_quota(text, text, inet) from public, anon, authenticated;
+
 -- Remove pre-existing direct ACLs for this role in every application schema.
 -- PUBLIC or inherited access cannot be revoked from this role alone, so the audit
 -- below fails closed if any such effective privilege remains.
@@ -389,35 +474,34 @@ $direct_acl$;
 grant usage on schema public to cadence_public;
 grant execute on function public.cadence_public_site(text, text) to cadence_public;
 grant execute on function public.cadence_public_rsvp(text, text, text) to cadence_public;
-grant execute on function public.consume_quota(text, timestamptz, integer) to cadence_public;
+grant execute on function public.cadence_public_consume_quota(text, text, inet) to cadence_public;
 
 do $effective_acl$
 declare
   public_role oid;
-  authenticator_role oid;
   role_flags record;
 begin
   select * into role_flags from pg_roles where rolname = 'cadence_public';
   public_role := role_flags.oid;
-  select oid into authenticator_role from pg_roles where rolname = 'authenticator';
 
-  if public_role is null or authenticator_role is null then
-    raise exception 'cadence_public/authenticator role audit failed';
+  if public_role is null then
+    raise exception 'cadence_public role audit failed';
   end if;
-  if role_flags.rolcanlogin or role_flags.rolinherit or role_flags.rolsuper
+  if not role_flags.rolcanlogin or role_flags.rolinherit or role_flags.rolsuper
      or role_flags.rolcreatedb or role_flags.rolcreaterole or role_flags.rolreplication
      or role_flags.rolbypassrls or role_flags.rolconfig is not null
      or exists (select 1 from pg_db_role_setting where setrole = public_role) then
     raise exception 'cadence_public role attributes/settings are not least-privilege';
   end if;
-  if exists (select 1 from pg_auth_members where member = public_role)
-     or exists (select 1 from pg_auth_members where roleid = public_role and member <> authenticator_role)
-     or not exists (
-       select 1 from pg_auth_members
-       where roleid = public_role and member = authenticator_role
-         and not admin_option and not inherit_option and set_option
-     ) then
-    raise exception 'cadence_public membership is broader than authenticator SET ROLE';
+  if exists (
+    select 1 from pg_auth_members where member = public_role or roleid = public_role
+  ) then
+    raise exception 'cadence_public must not have role memberships';
+  end if;
+  if not has_database_privilege('cadence_public', current_database(), 'CONNECT')
+     or has_database_privilege('cadence_public', current_database(), 'CREATE')
+     or has_database_privilege('cadence_public', current_database(), 'TEMPORARY') then
+    raise exception 'cadence_public database ACL must be CONNECT only (no CREATE or TEMPORARY)';
   end if;
   if exists (
     select 1 from pg_shdepend
@@ -488,7 +572,7 @@ begin
       and function_row.oid not in (
         'public.cadence_public_site(text,text)'::regprocedure,
         'public.cadence_public_rsvp(text,text,text)'::regprocedure,
-        'public.consume_quota(text,timestamp with time zone,integer)'::regprocedure
+        'public.cadence_public_consume_quota(text,text,inet)'::regprocedure
       )
       and has_function_privilege('cadence_public', function_row.oid, 'EXECUTE')
   ) then
@@ -496,16 +580,22 @@ begin
   end if;
   if not has_function_privilege('cadence_public', 'public.cadence_public_site(text,text)', 'EXECUTE')
      or not has_function_privilege('cadence_public', 'public.cadence_public_rsvp(text,text,text)', 'EXECUTE')
-     or not has_function_privilege('cadence_public', 'public.consume_quota(text,timestamp with time zone,integer)', 'EXECUTE') then
-    raise exception 'cadence_public is missing a required EXECUTE grant';
+     or not has_function_privilege('cadence_public', 'public.cadence_public_consume_quota(text,text,inet)', 'EXECUTE')
+     or has_function_privilege('cadence_public', 'public.consume_quota(text,timestamp with time zone,integer)', 'EXECUTE') then
+    raise exception 'cadence_public must have only the approved, bounded EXECUTE grants';
   end if;
   if has_function_privilege('anon', 'public.cadence_public_site(text,text)', 'EXECUTE')
      or has_function_privilege('anon', 'public.cadence_public_rsvp(text,text,text)', 'EXECUTE')
+     or has_function_privilege('anon', 'public.cadence_public_consume_quota(text,text,inet)', 'EXECUTE')
      or has_function_privilege('anon', 'public.consume_quota(text,timestamp with time zone,integer)', 'EXECUTE')
      or has_function_privilege('authenticated', 'public.cadence_public_site(text,text)', 'EXECUTE')
      or has_function_privilege('authenticated', 'public.cadence_public_rsvp(text,text,text)', 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.cadence_public_consume_quota(text,text,inet)', 'EXECUTE')
      or has_function_privilege('authenticated', 'public.consume_quota(text,timestamp with time zone,integer)', 'EXECUTE') then
-    raise exception 'the public-site and quota functions must not be executable by anon/authenticated';
+    raise exception 'public-site and quota functions must not be executable by anon/authenticated';
+  end if;
+  if has_function_privilege('service_role', 'public.cadence_public_consume_quota(text,text,inet)', 'EXECUTE') then
+    raise exception 'service_role must not receive the cadence-public quota function';
   end if;
 end
 $effective_acl$;

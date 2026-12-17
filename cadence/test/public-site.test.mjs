@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { decideRsvp, guardRevision, hashToken, projectSite, tokenOK } from '../server/site.js';
-import { openPublic } from '../server/public-db.js';
-import worker, { allowed, isRsvpConflict } from '../worker/public.js';
+import { openPublic, publicConnectionString } from '../server/public-db.js';
+import worker, { allowed, handleSite, isRsvpConflict } from '../worker/public.js';
 
 const tokenA = 'a'.repeat(43);
 const tokenB = 'b'.repeat(43);
 const digestA = hashToken(tokenA);
 const now = Date.parse('2026-06-01T00:00:00Z');
+const siteKey = '11111111-1111-4111-8111-111111111111';
+const connectionString = 'postgresql://cadence_public:local-only-password@db.example.test:5432/postgres?sslmode=require';
 const lea = { id: 'g1', first: 'Léa', last: 'Martin', status: 'pending', email: 'lea@example.test', phone: '0601' };
 const homonym = { id: 'g2', first: 'Léa', last: 'Martin', status: 'pending', email: 'autre@example.test', phone: '0602' };
 const passes = [
@@ -17,11 +18,28 @@ const passes = [
   { guestId: 'g2', token: hashToken(tokenB), expiresAt: '2099-01-01T00:00:00.000Z', revokedAt: null },
 ];
 
-function jwt(role) {
-  const head = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
-  const body = Buffer.from(JSON.stringify({ role })).toString('base64url');
-  const sig = createHmac('sha256', 'test').update(`${head}.${body}`).digest('base64url');
-  return `${head}.${body}.${sig}`;
+function clientFactory({ role = 'cadence_public', connectError = null } = {}) {
+  const clients = [];
+  class FakeClient {
+    constructor(config) {
+      this.config = config;
+      this.queries = [];
+      this.closed = false;
+      clients.push(this);
+    }
+    async connect() {
+      if (connectError) throw connectError;
+    }
+    async query(sql, params = []) {
+      this.queries.push({ sql, params });
+      if (sql === 'select current_user as role') return { rows: [{ role }] };
+      return { rows: [] };
+    }
+    async end() {
+      this.closed = true;
+    }
+  }
+  return { FakeClient, clients };
 }
 
 test('a token cannot impersonate another guest, even a homonym', () => {
@@ -67,7 +85,7 @@ test('a private moment stays out of the public program and tokens stay out of th
     providers: [{ name: 'Visible', role: 'Photo', directory: true, phone: '0600000000', email: 'a@b.c' }],
     book: {
       site: {
-        key: '11111111-1111-4111-8111-111111111111',
+        key: siteKey,
         access: 'link',
         sections: [
           { id: 'program', visible: true },
@@ -103,7 +121,34 @@ test('public RSVP revision conflicts are returned as retryable conflicts', () =>
   assert.equal(isRsvpConflict({ code: '23505', message: 'duplicate key' }), false);
 });
 
-test('the public worker refuses every route except the mini-site and its assets', async () => {
+test('Hyperdrive only accepts a dedicated PostgreSQL login; no API key or JWT fallback exists', async () => {
+  assert.equal(publicConnectionString({ HYPERDRIVE: { connectionString } }), connectionString);
+  assert.equal(publicConnectionString({ SUPABASE_PUBLIC_KEY: 'legacy-jwt' }), '');
+  assert.equal(publicConnectionString({ SUPABASE_SERVICE_ROLE_KEY: 'not-used' }), '');
+  assert.equal(publicConnectionString({ HYPERDRIVE: { connectionString: 'https://db.example.test' } }), '');
+  assert.equal(publicConnectionString({ HYPERDRIVE: { connectionString: 'postgres://service_role:secret@db.example.test/postgres' } }), '');
+  assert.equal(publicConnectionString({ HYPERDRIVE: { connectionString: 'postgres://anon:secret@db.example.test/postgres' } }), '');
+  assert.equal(publicConnectionString({ HYPERDRIVE: { connectionString: 'postgres://cadence_public@db.example.test/postgres' } }), '');
+
+  const accepted = clientFactory();
+  const client = await openPublic({ HYPERDRIVE: { connectionString } }, accepted.FakeClient);
+  assert.ok(client instanceof accepted.FakeClient);
+  assert.equal(client.config.connectionString, connectionString);
+  assert.equal(client.config.application_name, 'cadence-public');
+  assert.equal(client.config.connectionTimeoutMillis, 5000);
+  assert.equal(client.config.query_timeout, 8000);
+  assert.deepEqual(client.queries, [{ sql: 'select current_user as role', params: [] }]);
+  await client.end();
+
+  const refused = clientFactory({ role: 'postgres' });
+  assert.equal(await openPublic({ HYPERDRIVE: { connectionString } }, refused.FakeClient), null);
+  assert.equal(refused.clients[0].closed, true);
+  const broken = clientFactory({ connectError: new Error('connection refused') });
+  await assert.rejects(() => openPublic({ HYPERDRIVE: { connectionString } }, broken.FakeClient), /connection refused/);
+  assert.equal(broken.clients[0].closed, true);
+});
+
+test('the public worker only serves the mini-site and safely closes each PostgreSQL client', async () => {
   for (const [method, path, ok] of [
     ['GET', '/api/site', true],
     ['POST', '/api/site', true],
@@ -119,11 +164,19 @@ test('the public worker refuses every route except the mini-site and its assets'
     ['GET', '/assets/site.js', true],
     ['POST', '/', false],
   ]) assert.equal(allowed(method, path), ok, `${method} ${path}`);
+
   const denied = await worker.fetch(new Request('https://sites.example/api/events'), {});
   assert.equal(denied.status, 404);
   assert.equal(denied.headers.get('cache-control'), 'no-store');
-  const unconfigured = await worker.fetch(new Request('https://sites.example/api/site?key=11111111-1111-4111-8111-111111111111'), {});
+  const unconfigured = await worker.fetch(new Request(`https://sites.example/api/site?key=${siteKey}`), {});
   assert.equal(unconfigured.status, 503);
+  const nullAnswer = await worker.fetch(new Request('https://sites.example/api/site', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ key: siteKey, invite: tokenA, status: null }),
+  }), {});
+  assert.equal(nullAnswer.status, 400);
+
   let assetsCalled = false;
   const page = await worker.fetch(new Request('https://sites.example/'), {
     ASSETS: {
@@ -137,46 +190,96 @@ test('the public worker refuses every route except the mini-site and its assets'
   assert.equal(assetsCalled, true);
   assert.equal(page.headers.get('cache-control'), 'no-store');
   assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
-  const service = jwt('service_role');
-  const dedicated = jwt('cadence_public');
-  assert.equal(openPublic({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLIC_KEY: service }), null);
-  assert.equal(
-    openPublic({
-      NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co',
-      SUPABASE_PUBLIC_KEY: dedicated,
-      SUPABASE_SERVICE_ROLE_KEY: dedicated,
+
+  const view = { title: 'Camille et Adrien', rsvp: true, greeting: 'Léa' };
+  const readCalls = [];
+  const readClient = {
+    async query(sql, params) {
+      readCalls.push({ sql, params });
+      if (sql.includes('cadence_public_consume_quota')) return { rows: [{ hits: 1 }] };
+      if (sql.includes('cadence_public_site')) return { rows: [{ view }] };
+      throw new Error('unexpected SQL');
+    },
+    async end() { this.ended = true; },
+  };
+  const readResponse = await handleSite(
+    new Request(`https://sites.example/api/site?key=${siteKey}&invite=${tokenA}`, {
+      headers: { 'cf-connecting-ip': '203.0.113.5' },
     }),
-    null,
+    {},
+    async () => readClient,
   );
-  assert.equal(
-    openPublic({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLIC_KEY: 'sb_secret_live' }),
-    null,
-  );
-  assert.equal(
-    openPublic({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLIC_KEY: 'sb_publishable_live' }),
-    null,
-  );
-  assert.equal(openPublic({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLIC_KEY: jwt('anon') }), null);
-  assert.equal(openPublic({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLIC_KEY: 'not-a-jwt' }), null);
-  assert.ok(openPublic({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLIC_KEY: dedicated }));
+  assert.equal(readResponse.status, 200);
+  assert.deepEqual(await readResponse.json(), view);
+  assert.deepEqual(readCalls[0].params, ['site-read', siteKey, '203.0.113.5']);
+  assert.deepEqual(readCalls[1].params, [siteKey, tokenA]);
+  assert.equal(readClient.ended, true);
+
+  const writeCalls = [];
+  const writeClient = {
+    async query(sql, params) {
+      writeCalls.push({ sql, params });
+      if (sql.includes('cadence_public_consume_quota')) return { rows: [{ hits: 1 }] };
+      if (sql.includes('cadence_public_rsvp')) return { rows: [{ result: { ok: true } }] };
+      throw new Error('unexpected SQL');
+    },
+    async end() { this.ended = true; },
+  };
+  const writeResponse = await handleSite(new Request('https://sites.example/api/site', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.6' },
+    body: JSON.stringify({ key: siteKey, invite: tokenA, status: 'confirmed' }),
+  }), {}, async () => writeClient);
+  assert.equal(writeResponse.status, 200);
+  assert.deepEqual(await writeResponse.json(), { ok: true });
+  assert.deepEqual(writeCalls[0].params, ['site-write', siteKey, '203.0.113.6']);
+  assert.deepEqual(writeCalls[1].params, [siteKey, tokenA, 'confirmed']);
+  assert.equal(writeClient.ended, true);
+
+  let opened = false;
+  const invalid = await handleSite(new Request('https://sites.example/api/site', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ key: siteKey, invite: tokenA, status: null }),
+  }), {}, async () => {
+    opened = true;
+    return null;
+  });
+  assert.equal(invalid.status, 400);
+  assert.equal(opened, false);
+});
+
+test('proposed SQL locks revocation while the public Worker stays isolated and the organizer API is preserved', () => {
   const sql = readFileSync(new URL('../migrations/proposed/0005_public_site.sql', import.meta.url), 'utf8');
-  const workerSource = readFileSync(new URL('../worker/public.js', import.meta.url), 'utf8');
-  const current = readFileSync(new URL('../worker/index.js', import.meta.url), 'utf8');
-  assert.match(sql, /revokedAt/);
-  assert.match(sql, /expiresAt/);
-  assert.match(sql, /cadence_public/);
-  assert.match(sql, /extensions\.digest/);
-  assert.match(sql, /event_public_covers/);
-  assert.match(sql, /search_path = ''/);
-  assert.match(sql, /grant cadence_public to authenticator/);
-  assert.match(sql, /errcode = '40001'/);
+  const publicSource = readFileSync(new URL('../worker/public.js', import.meta.url), 'utf8');
+  const publicDb = readFileSync(new URL('../server/public-db.js', import.meta.url), 'utf8');
+  const mainWorker = readFileSync(new URL('../worker/index.js', import.meta.url), 'utf8');
+  const publicConfig = readFileSync(new URL('../wrangler.public.jsonc', import.meta.url), 'utf8');
+  const organizerSite = readFileSync(new URL('../api/site.js', import.meta.url), 'utf8');
+  assert.match(sql, /for update/i);
+  assert.match(sql, /answer is null or answer not in/);
+  assert.match(sql, /pass->>'expiresAt' is null/);
+  assert.match(sql, /pg_catalog\.pg_input_is_valid/);
+  assert.match(sql, /revoke temporary on database/i);
+  assert.match(sql, /events_public_site_key_unique/);
+  assert.match(sql, /cadence_public_consume_quota/);
+  assert.match(sql, /scope_key not in \('site-read', 'site-write'\)/);
+  assert.match(sql, /grant connect on database/i);
+  assert.doesNotMatch(sql, /grant cadence_public to authenticator/i);
   assert.doesNotMatch(sql, /alter [^;]*owner to cadence_public/i);
-  assert.doesNotMatch(sql, /grant usage on schema extensions to cadence_public/);
-  assert.doesNotMatch(sql, /insert into public\.event_seating/i);
+  assert.doesNotMatch(sql, /grant usage on schema extensions to cadence_public/i);
   assert.match(sql, /moment->>'public' = 'true'/);
-  assert.match(workerSource, /site-read/);
-  assert.match(workerSource, /site-write/);
-  assert.doesNotMatch(workerSource, /db-client/);
-  assert.match(current, /\/api\/events/);
-  assert.doesNotMatch(current, /cadence_public_site/);
+  assert.match(publicSource, /cadence_public_site/);
+  assert.match(publicSource, /cadence_public_rsvp/);
+  assert.match(publicSource, /cadence_public_consume_quota/);
+  assert.doesNotMatch(publicSource, /service_role|SUPABASE_SERVICE_ROLE_KEY|db-client|createClient|HS256/i);
+  assert.doesNotMatch(publicDb, /service_role|SUPABASE_SERVICE_ROLE_KEY|createClient|HS256/i);
+  assert.match(publicDb, /current_user as role/);
+  assert.match(publicConfig, /"binding": "HYPERDRIVE"/);
+  assert.match(publicConfig, /REPLACE_WITH_HYPERDRIVE_CONFIG_ID/);
+  assert.doesNotMatch(publicConfig, /service_role|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_PUBLIC_KEY/i);
+  assert.match(organizerSite, /import supabase from '\.\/db-client\.js'/);
+  assert.match(organizerSite, /eventByKey/);
+  assert.match(mainWorker, /['"]\/api\/site['"]:\s*site/);
+  assert.match(mainWorker, /'\/api\/events'/);
 });
