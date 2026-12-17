@@ -76,7 +76,8 @@ function parse(input) {
         money(m.cost) &&
         typeof m.paid === 'boolean' &&
         text(m.place, 180) &&
-        text(m.notes, 3000),
+        text(m.notes, 3000) &&
+        (m.public === undefined || typeof m.public === 'boolean'),
     )
   )
     return null;
@@ -95,7 +96,7 @@ function parse(input) {
     budget: input.budget,
     guests: input.guests,
     tracks,
-    moments,
+    moments: moments.map((moment) => ({ ...moment, public: moment.public === true })),
     providers,
     tasks,
   };

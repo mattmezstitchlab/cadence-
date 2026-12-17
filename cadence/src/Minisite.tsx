@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { Format, Plan } from './model';
 import { request } from './model';
-import type { SiteConfig } from './management';
+import type { Guest, SiteConfig } from './management';
 import type { Commit } from './model';
 import { cachedPhoto, rememberPhoto, watchPhotos } from './faces';
 import { useMusic } from './music';
-import { defaultSite, projectSite, sanitizeSite } from '../server/site.js';
+import { PASS_DAYS, defaultSite, projectSite, sanitizeSite } from '../server/site.js';
 import { SiteCanvas, type SiteViewData } from './SiteView';
+import { PublicMomentButton } from './ui';
 
 const names: Record<string, string> = {
   cover: 'Couverture',
@@ -53,8 +54,23 @@ export function Minisite({
   const [mode, setMode] = useState<'edit' | 'preview' | 'share'>('edit');
   const [frame, setFrame] = useState<'desktop' | 'mobile'>('desktop');
   const [problem, setProblem] = useState('');
+  const [people, setPeople] = useState<Guest[]>([]);
   const [, refresh] = useState(0);
   useEffect(() => watchPhotos(() => refresh((value) => value + 1)), []);
+  useEffect(() => {
+    if (mode !== 'share') return;
+    let live = true;
+    request<{ people: Guest[] }>(`guests?eventId=${encodeURIComponent(plan.id)}`)
+      .then((room) => {
+        if (live) setPeople(room.people);
+      })
+      .catch(() => {
+        if (live) setProblem('Liste des invités indisponible.');
+      });
+    return () => {
+      live = false;
+    };
+  }, [mode, plan.id]);
   useEffect(() => {
     for (const id of [site.cover, ...site.gallery]) {
       if (!id || cachedPhoto(id)) continue;
@@ -155,6 +171,14 @@ export function Minisite({
                 <button type="button" aria-label={`Descendre ${names[section.id]}`} onClick={() => move(index, 1)}>
                   ↓
                 </button>
+              </div>
+            ))}
+          </div>
+          <div className="site-sections">
+            {plan.moments.map((moment) => (
+              <div key={moment.id}>
+                <span>{moment.name}</span>
+                <PublicMomentButton plan={plan} moment={moment} commit={commit} saving={saving} />
               </div>
             ))}
           </div>
@@ -314,6 +338,56 @@ export function Minisite({
           <button type="button" className="btn" onClick={() => setSite({ ...site, access: 'private', key: null })}>
             Révoquer le lien
           </button>
+          {people.map((guest) => {
+            const pass = site.passes.find((item) => item.guestId === guest.id && !item.revokedAt && Date.parse(item.expiresAt) > Date.now());
+            const label = `${guest.first} ${guest.last}`.trim();
+            return (
+              <div className="site-pass" key={guest.id}>
+                <span>{label}</span>
+                {pass && site.key ? (
+                  <input readOnly aria-label={`Lien de ${label}`} value={`${location.origin}/?site=${site.key}&invite=${pass.token}`} />
+                ) : (
+                  <span>Lien personnel inactif</span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const bytes = crypto.getRandomValues(new Uint8Array(32));
+                    let raw = '';
+                    for (const byte of bytes) raw += String.fromCharCode(byte);
+                    const token = btoa(raw).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/g, '');
+                    setSite({
+                      ...site,
+                      passes: [
+                        ...site.passes.filter((item) => item.guestId !== guest.id),
+                        {
+                          guestId: guest.id,
+                          token,
+                          expiresAt: new Date(Date.now() + PASS_DAYS * 86400000).toISOString(),
+                          revokedAt: null,
+                        },
+                      ],
+                    });
+                  }}
+                >
+                  Nouveau lien
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSite({
+                      ...site,
+                      passes: site.passes.map((item) =>
+                        item.guestId === guest.id ? { ...item, revokedAt: new Date().toISOString() } : item,
+                      ),
+                    })
+                  }
+                >
+                  Révoquer
+                </button>
+              </div>
+            );
+          })}
           <p className="form-note">
             L’espace organisateur reste protégé par Cloudflare Access. Ce lien ne publie pas le mini-site sur
             l’adresse actuelle : il sera servi plus tard sur un nom d’hôte distinct, sans ouvrir les données privées.

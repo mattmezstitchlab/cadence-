@@ -20,6 +20,7 @@ export type Moment = Preset & {
   notes: string;
   instructions?: string;
   place: string;
+  public?: boolean;
 };
 export type Format = {
   id: string;
@@ -178,6 +179,7 @@ export function blankMoment(track: string, day: number, start = 600): Moment {
     paid: false,
     notes: '',
     place: '',
+    public: false,
   };
 }
 export function draftPlan(format: Format, prefill: boolean) {

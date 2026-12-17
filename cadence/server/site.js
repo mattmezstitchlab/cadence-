@@ -27,8 +27,14 @@ const hiddenByFormat = {
   libre: [],
 };
 
-const uid = (value) => typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
+export const uid = (value) => typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
+const identifier = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value);
+export const tokenOK = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
 const text = (value, max) => typeof value === 'string' && value.length <= max;
+const stamp = (value) => typeof value === 'string' && value.length <= 40 && Number.isFinite(Date.parse(value));
+export const READ_LIMIT = 60;
+export const WRITE_LIMIT = 8;
+export const PASS_DAYS = 90;
 const https = (value) => {
   if (!text(value, 300) || !/^https:\/\//i.test(value)) return false;
   try {
@@ -52,6 +58,7 @@ export function defaultSite(formatId) {
     pot: '',
     cover: '',
     gallery: [],
+    passes: [],
     titleFont: 'serif',
     tone: 'paper',
   };
@@ -81,6 +88,24 @@ export function sanitizeSite(input) {
   if (!(input.cover === '' || uid(input.cover))) return null;
   if (!Array.isArray(input.gallery) || input.gallery.length > 8 || !input.gallery.every(uid)) return null;
   if (new Set(input.gallery).size !== input.gallery.length) return null;
+  const rawPasses = input.passes === undefined ? [] : input.passes;
+  if (!Array.isArray(rawPasses) || rawPasses.length > 500) return null;
+  const passes = [];
+  const tokens = new Set();
+  const guests = new Set();
+  for (const pass of rawPasses) {
+    if (!pass || !identifier(pass.guestId) || !tokenOK(pass.token) || !stamp(pass.expiresAt)) return null;
+    if (!(pass.revokedAt === null || stamp(pass.revokedAt))) return null;
+    if (tokens.has(pass.token) || guests.has(pass.guestId)) return null;
+    tokens.add(pass.token);
+    guests.add(pass.guestId);
+    passes.push({
+      guestId: pass.guestId,
+      token: pass.token,
+      expiresAt: pass.expiresAt,
+      revokedAt: pass.revokedAt,
+    });
+  }
   if (!['serif', 'sans'].includes(input.titleFont) || !['ink', 'paper'].includes(input.tone)) return null;
   return {
     key: input.key,
@@ -93,6 +118,7 @@ export function sanitizeSite(input) {
     pot: input.pot,
     cover: input.cover,
     gallery: [...input.gallery],
+    passes,
     titleFont: input.titleFont,
     tone: input.tone,
   };
@@ -125,7 +151,7 @@ export function projectSite(event, assets = {}, preview = false) {
     story: open.has('story') ? site.story : '',
     program: open.has('program')
       ? [...(event.moments || [])]
-          .filter((moment) => moment && moment.name)
+          .filter((moment) => moment && moment.name && moment.public === true)
           .sort((a, b) => a.day - b.day || a.start - b.start)
           .map((moment) => ({
             name: moment.name,
@@ -163,52 +189,33 @@ export function projectSite(event, assets = {}, preview = false) {
   return view;
 }
 
-export function normalizeName(value) {
-  return String(value || '')
-    .trim()
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ');
+export function matchPass(passes, token, people, now = Date.now()) {
+  if (!tokenOK(token)) return { ok: false, reason: 'invalid' };
+  const pass = (passes || []).find((item) => item.token === token);
+  if (!pass) return { ok: false, reason: 'invalid' };
+  if (pass.revokedAt) return { ok: false, reason: 'revoked' };
+  if (!stamp(pass.expiresAt) || Date.parse(pass.expiresAt) <= now) return { ok: false, reason: 'expired' };
+  const same = (people || []).filter((guest) => guest.id === pass.guestId);
+  if (same.length !== 1) return { ok: false, reason: 'invalid' };
+  return { ok: true, guest: same[0], pass };
 }
 
-export function replyToGuest(people, name, status, id) {
-  const clean = String(name || '').trim().replace(/\s+/g, ' ');
-  if (!text(clean, 160) || !clean || !['confirmed', 'declined'].includes(status)) return { error: 'Nom ou réponse invalide.' };
-  const key = normalizeName(clean);
-  const matches = people.filter((guest) => normalizeName(`${guest.first} ${guest.last}`) === key);
-  if (matches.length > 1) return { error: 'Plusieurs invités portent ce nom. L’organisateur doit les distinguer.' };
-  const reply = new Date().toISOString().slice(0, 10);
-  if (matches.length === 1) {
-    const guest = matches[0];
-    return {
-      people: people.map((item) => (item.id === guest.id ? { ...item, status, reply } : item)),
-      guestId: guest.id,
-      label: `${guest.first} ${guest.last}`.trim(),
-    };
-  }
-  const parts = clean.split(' ');
-  const first = parts.shift();
-  const last = parts.join(' ');
-  const guest = {
-    id,
-    first,
-    last,
-    email: '',
-    phone: '',
-    group: '',
-    status,
-    table: '',
-    locked: false,
-    invitation: 'Réponse en ligne',
-    meal: '',
-    allergy: '',
-    access: '',
-    extra: 0,
-    names: '',
-    notes: '',
-    sent: '',
-    reply,
+export function decideRsvp(people, passes, token, status, now = Date.now()) {
+  if (status !== 'confirmed' && status !== 'declined') return { ok: false, reason: 'invalid' };
+  const found = matchPass(passes, token, people, now);
+  if (!found.ok) return found;
+  if (found.guest.status === status) return { ok: true, unchanged: true, guestId: found.guest.id };
+  const reply = new Date(now).toISOString().slice(0, 10);
+  return {
+    ok: true,
+    unchanged: false,
+    guestId: found.guest.id,
+    label: `${found.guest.first} ${found.guest.last}`.trim(),
+    people: people.map((guest) => (guest.id === found.guest.id ? { ...guest, status, reply } : guest)),
   };
-  return { people: [...people, guest], guestId: id, label: clean };
+}
+
+export function guardRevision(room, expected, people) {
+  if (!room || room.revision !== expected) return { conflict: true };
+  return { conflict: false, room: { ...room, people, revision: room.revision + 1 } };
 }

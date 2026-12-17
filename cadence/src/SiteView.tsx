@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { siteKey } from './model';
 import './site.css';
 
 export type SiteViewData = {
@@ -21,6 +20,7 @@ export type SiteViewData = {
   links: { label: string; url: string }[];
   pot: string;
   rsvp: boolean;
+  greeting?: string;
 };
 
 const labels: Record<string, string> = {
@@ -58,25 +58,24 @@ export function SiteCanvas({
   preview = false,
 }: {
   view: SiteViewData;
-  reply?: (name: string, status: 'confirmed' | 'declined') => Promise<void>;
+  reply?: (status: 'confirmed' | 'declined') => Promise<void>;
   preview?: boolean;
 }) {
-  const [name, setName] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const date = view.date
     ? new Date(`${view.date}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
     : '';
   async function send(status: 'confirmed' | 'declined') {
-    if (!name.trim() || busy) return;
+    if (busy) return;
     if (preview || !reply) {
-      setMessage('Aperçu seulement. Le lien publié enregistre la réponse dans la liste des invités.');
+      setMessage('Aperçu seulement. Le lien personnel enregistre la réponse dans la liste des invités.');
       return;
     }
     setBusy(true);
     setMessage('');
     try {
-      await reply(name.trim(), status);
+      await reply(status);
       setMessage('Votre réponse est enregistrée dans la liste des invités.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Réponse impossible.');
@@ -194,20 +193,17 @@ export function SiteCanvas({
       {view.rsvp && (reply || preview) && (
         <section>
           <h2>Confirmation de présence</h2>
+          {view.greeting && <p>Bonjour {view.greeting}</p>}
           <form
             onSubmit={(event) => {
               event.preventDefault();
             }}
           >
-            <label>
-              Nom
-              <input value={name} maxLength={160} onChange={(event) => setName(event.target.value)} />
-            </label>
             <div className="site-rsvp">
-              <button type="button" className="btn primary" disabled={busy || !name.trim()} onClick={() => void send('confirmed')}>
+              <button type="button" className="btn primary" disabled={busy} onClick={() => void send('confirmed')}>
                 J’accepte
               </button>
-              <button type="button" className="btn" disabled={busy || !name.trim()} onClick={() => void send('declined')}>
+              <button type="button" className="btn" disabled={busy} onClick={() => void send('declined')}>
                 Je refuse
               </button>
             </div>
@@ -220,11 +216,16 @@ export function SiteCanvas({
 }
 
 export function PublicSite() {
+  const params = new URLSearchParams(window.location.search);
+  const key = params.get('site') || '';
+  const invite = params.get('invite') || '';
   const [view, setView] = useState<SiteViewData | null>();
   const [problem, setProblem] = useState('');
   useEffect(() => {
     let live = true;
-    fetch(`/api/site?key=${encodeURIComponent(siteKey)}`)
+    const query = new URLSearchParams({ key });
+    if (invite) query.set('invite', invite);
+    fetch(`/api/site?${query}`)
       .then(async (response) => {
         const body = await response.json().catch(() => null);
         if (!response.ok) throw new Error(body?.error || 'Mini-site introuvable.');
@@ -238,17 +239,17 @@ export function PublicSite() {
     return () => {
       live = false;
     };
-  }, []);
-  async function reply(name: string, status: 'confirmed' | 'declined') {
+  }, [key, invite]);
+  async function reply(status: 'confirmed' | 'declined') {
     const response = await fetch('/api/site', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key: siteKey, name, status }),
+      body: JSON.stringify({ key, invite, status }),
     });
     const body = await response.json().catch(() => null);
     if (!response.ok || !body?.ok) throw new Error(body?.error || 'Réponse impossible.');
   }
   if (problem) return <p className="public-site-status" role="alert">{problem}</p>;
   if (!view) return <p className="public-site-status">Chargement du mini-site…</p>;
-  return <SiteCanvas view={view} reply={reply} />;
+  return <SiteCanvas view={view} reply={invite ? reply : undefined} />;
 }

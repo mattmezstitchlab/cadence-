@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { randomUUID } from 'node:crypto';
-import { defaultSite, projectSite, replyToGuest, sanitizeSite, sectionIds } from '../server/site.js';
+import { decideRsvp, defaultSite, guardRevision, projectSite, sanitizeSite, sectionIds } from '../server/site.js';
 
 const formats = JSON.parse(readFileSync(new URL('../migrations/seeds/event_formats.json', import.meta.url), 'utf8'));
 const secret = {
@@ -25,6 +24,17 @@ const secret = {
       cost: 2500,
       provider: 'photo',
       instructions: 'téléphone du traiteur',
+      public: true,
+    },
+    {
+      id: 'm2',
+      name: 'Brief interne',
+      day: 0,
+      start: 800,
+      end: 840,
+      place: 'Régie',
+      notes: 'privé',
+      public: false,
     },
   ],
   providers: [
@@ -77,6 +87,7 @@ test('the public projection drops private, financial and personal fields', () =>
   for (const forbidden of ['48000', '0600000000', 'secret@example.test', '0611111111', 'hide@example.test', '2500', 'budget caché', 'téléphone du traiteur', 'Privé'])
     assert.equal(encoded.includes(forbidden), false, forbidden);
   assert.equal(view.title, 'Camille et Adrien');
+  assert.equal(view.program.length, 1);
   assert.equal(view.program[0].name, 'Cérémonie');
   assert.equal(view.program[0].place, 'Jardin');
   assert.equal(view.team.length, 1);
@@ -93,7 +104,8 @@ test('the public projection drops private, financial and personal fields', () =>
   assert.deepEqual(quiet.team, []);
 });
 
-test('an RSVP updates the real guest and adds an unknown name to the registry', () => {
+test('an RSVP requires a guest token and never creates an unknown guest', () => {
+  const token = 'a'.repeat(43);
   const people = [
     {
       id: 'g1',
@@ -107,19 +119,16 @@ test('an RSVP updates the real guest and adds an unknown name to the registry', 
       extra: 0,
     },
   ];
-  const updated = replyToGuest(people, 'lea martin', 'confirmed', randomUUID());
+  const passes = [{ guestId: 'g1', token, expiresAt: '2099-01-01T00:00:00.000Z', revokedAt: null }];
+  const updated = decideRsvp(people, passes, token, 'confirmed', Date.parse('2026-01-01'));
   assert.equal(updated.people.length, 1);
   assert.equal(updated.people[0].status, 'confirmed');
-  assert.equal(updated.people[0].table, 't1');
   assert.equal(updated.people[0].email, 'lea@example.test');
-  const created = replyToGuest(people, 'Noah Bernard', 'declined', '22222222-2222-4222-8222-222222222222');
-  assert.equal(created.people.length, 2);
-  assert.equal(created.people[1].first, 'Noah');
-  assert.equal(created.people[1].last, 'Bernard');
-  assert.equal(created.people[1].status, 'declined');
-  assert.equal(created.people[1].email, '');
-  assert.equal(replyToGuest([...people, { ...people[0], id: 'g2' }], 'Léa Martin', 'confirmed', randomUUID()).error.includes('Plusieurs'), true);
+  const replay = decideRsvp(updated.people, passes, token, 'confirmed', Date.parse('2026-01-01'));
+  assert.equal(replay.unchanged, true);
+  assert.equal(decideRsvp(people, passes, 'b'.repeat(43), 'declined').ok, false);
   assert.equal(sanitizeSite({ ...defaultSite('mariage'), pot: 'http://example.test' }), null);
+  assert.equal(guardRevision({ revision: 2, people }, 1, people).conflict, true);
 });
 
 test('the editor stays inside the event and the public page is separate', () => {

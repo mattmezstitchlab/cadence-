@@ -1,18 +1,16 @@
 import supabase from './db-client.js';
 import { Buffer } from 'node:buffer';
-import { randomUUID } from 'node:crypto';
 import { applyApiHeaders } from '../server/http.js';
 import { apiError, hydrate, logEntry, requireThat, uid } from '../server/operations.js';
 import { charge } from '../server/quota.js';
 import { room, saveRoom } from '../server/room.js';
-import { projectSite } from '../server/site.js';
-import { replyToGuest } from '../server/site.js';
+import { READ_LIMIT, WRITE_LIMIT, decideRsvp, matchPass, projectSite } from '../server/site.js';
 
 async function eventByKey(key) {
   requireThat(uid(key), 'Lien invalide.', 404);
   const found = await supabase.from('events').select('*').filter('providers->book->site->>key', 'eq', key).limit(2);
   if (found.error) throw found.error;
-  requireThat(found.data?.length === 1, 'Lien introuvable.', 404);
+  requireThat(found.data?.length === 1, 'Lien invalide.', 404);
   return hydrate(found.data[0]);
 }
 
@@ -53,33 +51,62 @@ async function present(event) {
   );
 }
 
+function refusal() {
+  return Object.assign(new Error('Lien invalide.'), { http: 404 });
+}
+
+async function answer(event, token, status) {
+  const current = await room(event.id);
+  const decision = decideRsvp(current.people, event.book?.site?.passes, token, status, Date.now());
+  if (!decision.ok) throw refusal();
+  if (decision.unchanged) return { ok: true };
+  current.journal = [
+    ...(current.journal || []),
+    logEntry(
+      decision.guestId,
+      'Présence',
+      `${decision.label} : ${status === 'confirmed' ? 'Accepté' : 'Refusé'}`,
+      'Invité',
+    ),
+  ];
+  await saveRoom(current, decision.people, current.tables);
+  return { ok: true };
+}
+
 export default async function handler(req, res) {
   applyApiHeaders(req, res);
   if (req.method === 'OPTIONS') return res.status(204).end();
   res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('CDN-Cache-Control', 'no-store');
   try {
-    const key = req.method === 'GET' ? req.query.key : req.body?.key;
-    await charge(req, 'site', uid(key) ? key : 'invalid');
+    const reading = req.method === 'GET';
+    const key = reading ? req.query.key : req.body?.key;
+    await charge(req, reading ? 'site-read' : 'site-write', uid(key) ? key : 'invalid', reading ? READ_LIMIT : WRITE_LIMIT);
     const event = await eventByKey(key);
     const view = await present(event);
-    requireThat(view, 'Ce mini-site n’est pas publié.', 404);
-    if (req.method === 'GET') return res.status(200).json(view);
+    requireThat(view, 'Lien invalide.', 404);
+    if (reading) {
+      const token = typeof req.query.invite === 'string' ? req.query.invite : '';
+      let greeting = '';
+      let rsvp = false;
+      if (view.rsvp && token) {
+        const current = await room(event.id);
+        const found = matchPass(event.book?.site?.passes, token, current.people, Date.now());
+        if (found.ok) {
+          rsvp = true;
+          greeting = found.guest.first;
+        }
+      }
+      return res.status(200).json({ ...view, rsvp, greeting });
+    }
     if (req.method !== 'POST') return res.status(405).json({ error: 'Méthode non autorisée.' });
-    requireThat(view.rsvp, 'Les réponses ne sont pas ouvertes.', 403);
-    const current = await room(event.id);
-    const answer = replyToGuest(current.people, req.body?.name, req.body?.status, randomUUID());
-    requireThat(!answer.error, answer.error || 'Réponse impossible.');
-    current.journal = [
-      ...(current.journal || []),
-      logEntry(
-        answer.guestId,
-        'Présence',
-        `${answer.label} : ${req.body.status === 'confirmed' ? 'Accepté' : 'Refusé'}`,
-        'Invité',
-      ),
-    ];
-    await saveRoom(current, answer.people, current.tables);
-    return res.status(200).json({ ok: true });
+    requireThat(view.rsvp, 'Lien invalide.', 404);
+    try {
+      return res.status(200).json(await answer(event, req.body?.invite, req.body?.status));
+    } catch (error) {
+      if (error.http !== 409) throw error;
+      return res.status(200).json(await answer(event, req.body?.invite, req.body?.status));
+    }
   } catch (error) {
     return apiError(res, error);
   }

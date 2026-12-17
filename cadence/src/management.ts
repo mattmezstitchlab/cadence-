@@ -49,6 +49,12 @@ export type Line = {
   docs: Doc[];
 };
 export type Contact = { id: string; name: string; role: string; phone: string; shared: boolean };
+export type SitePass = {
+  guestId: string;
+  token: string;
+  expiresAt: string;
+  revokedAt: string | null;
+};
 export type SiteConfig = {
   key: string | null;
   access: 'private' | 'link';
@@ -60,6 +66,7 @@ export type SiteConfig = {
   pot: string;
   cover: string;
   gallery: string[];
+  passes: SitePass[];
   titleFont: 'serif' | 'sans';
   tone: 'ink' | 'paper';
 };

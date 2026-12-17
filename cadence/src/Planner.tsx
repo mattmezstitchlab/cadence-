@@ -47,7 +47,7 @@ import {
   trackOf,
 } from './model';
 import { linkedPeople } from './faces';
-import { Avatar, Empty, FaceStack, IconButton, Popover, SavedState } from './ui';
+import { Avatar, Empty, FaceStack, IconButton, Popover, PublicMomentButton, SavedState } from './ui';
 import { useMusic } from './music';
 import RetroTimeline, { DayTasks } from './RetroTimeline';
 import Timeline from './Timeline';
@@ -63,7 +63,7 @@ type Props = Controls & {
   setProviderFilter: (s: string) => void;
   blocked: boolean;
 };
-function ListView({ plan, open, moments, readOnly }: Pick<Controls, 'plan' | 'open' | 'readOnly'> & { moments: Moment[] }) {
+function ListView({ plan, open, moments, readOnly, commit, saving }: Pick<Controls, 'plan' | 'open' | 'readOnly' | 'commit' | 'saving'> & { moments: Moment[] }) {
   const music = useMusic();
   if (!moments.length) return <Empty icon={<Clock />}>Aucun moment à afficher pour cette journée.</Empty>;
   return (
@@ -77,6 +77,7 @@ function ListView({ plan, open, moments, readOnly }: Pick<Controls, 'plan' | 'op
           <span>Prestataire</span>
           <span />
         </span>
+        <span />
       </div>
       {moments.map((m) => {
         const track = trackOf(plan, m.track);
@@ -125,6 +126,7 @@ function ListView({ plan, open, moments, readOnly }: Pick<Controls, 'plan' | 'op
               </span>
               <ChevronRight size={16} />
             </button>
+            {readOnly ? <span /> : <PublicMomentButton plan={plan} moment={m} commit={commit} saving={saving} />}
           </div>
         );
       })}
