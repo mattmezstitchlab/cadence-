@@ -1,12 +1,12 @@
 import supabase from '../api/db-client.js';
 import { PUBLIC_LIMIT, quotaBucket, quotaWindow } from './links.js';
 
-export async function charge(req, scope, id) {
+export async function charge(req, scope, id, max = PUBLIC_LIMIT) {
   const address = req.headers['cf-connecting-ip'] || 'local';
   const { error } = await supabase.rpc('consume_quota', {
     bucket_key: quotaBucket(scope, id, address),
     window_start: quotaWindow(),
-    max_hits: PUBLIC_LIMIT,
+    max_hits: max,
   });
   if (!error) return;
   const code = error.code || '';

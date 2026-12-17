@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { Buffer } from 'node:buffer';
 import supabase from '../api/db-client.js';
 import { account } from './identity.js';
 import { accessLive } from './links.js';
 import { charge } from './quota.js';
+import { sanitizeSite } from './site.js';
 
 export const idOK = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(s);
 export const text = (s, max = 240) => typeof s === 'string' && s.length <= max;
@@ -273,6 +275,45 @@ function journalChanges(prev, plan) {
   docs('day', prior.docs, book.docs);
   return journal;
 }
+function missingCoverTable(error) {
+  const message = `${error?.message || ''} ${error?.details || ''}`;
+  return error?.code === '42P01' || error?.code === 'PGRST205' || message.includes('event_public_covers');
+}
+export async function syncPublicCover(eventId, site) {
+  if (!site) return;
+  if (site.coverPublished !== true) {
+    const removed = await supabase.from('event_public_covers').delete().eq('event_id', eventId);
+    if (removed.error && !missingCoverTable(removed.error)) throw removed.error;
+    return;
+  }
+  requireThat(uid(site.cover), 'Choisissez une photo avant de la publier.');
+  const file = await supabase.storage.from('cadence-files').download(`${eventId}/${site.cover}`);
+  if (file.error || !file.data) throw Object.assign(new Error('Photo de couverture introuvable.'), { http: 400 });
+  const bytes = Buffer.from(await file.data.arrayBuffer());
+  requireThat(bytes.length > 0 && bytes.length <= 1500000, 'Photo de couverture trop volumineuse.');
+  const mime =
+    bytes.length >= 4 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+      ? 'image/png'
+      : bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+        ? 'image/jpeg'
+        : bytes.length >= 12 &&
+            bytes.subarray(0, 4).toString('ascii') === 'RIFF' &&
+            bytes.subarray(8, 12).toString('ascii') === 'WEBP'
+          ? 'image/webp'
+          : '';
+  requireThat(mime, 'La couverture publiée doit être une image JPEG, PNG ou WebP.');
+  const saved = await supabase.from('event_public_covers').upsert({
+    event_id: eventId,
+    mime,
+    bytes: `\\x${bytes.toString('hex')}`,
+    published_at: new Date().toISOString(),
+  });
+  if (saved.error) {
+    if (missingCoverTable(saved.error))
+      throw Object.assign(new Error('La publication de la couverture n’est pas encore disponible.'), { http: 503 });
+    throw saved.error;
+  }
+}
 export async function prepareUpdate(previous, plan, book) {
   const prev = await hydrate(previous);
   const b = book || prev.book;
@@ -289,6 +330,11 @@ export async function prepareUpdate(previous, plan, book) {
       Array.isArray(b.journal),
     'Vérifiez les catégories et les montants du budget.',
   );
+  if (b.site !== undefined) {
+    const site = sanitizeSite(b.site);
+    requireThat(site, 'Vérifiez le mini-site.');
+    b.site = site;
+  }
   for (const p of plan.providers) {
     requireThat(
       docList(p.docs || []) &&

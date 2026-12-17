@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:public": "vite build --config vite.public.config.ts",
     "lint": "eslint .",
     "check": "node scripts/check-release.mjs && node --test test/*.test.mjs",
     "test:worker": "node scripts/worker-runtime.mjs",
@@ -31,6 +32,7 @@
     "tailwindcss": "^4.2.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@eslint/js": "^9.39.1",
     "@types/node": "^24.19.1",
     "@types/react": "^19.2.7",
