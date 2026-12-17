@@ -72,7 +72,9 @@ export function Authenticated({ children }: { children: ReactNode }) {
     return (
       <main className="app-state">
         <Logo />
+        <h1>Connexion indisponible</h1>
         <p role="alert">{problem}</p>
+        <a className="accent" href="/">Retour à l’accueil</a>
       </main>
     );
   if (!session || accountPage) return <Account session={session} />;

@@ -449,8 +449,10 @@ export function ShowcaseRoute({ feature }: { feature: PreviewFeature }) {
           : feature === 'tasks'
             ? 'taches'
             : 'planning';
+  const label = previewFeatures.find((item) => item.id === feature)?.label || feature;
   return (
-    <div className="showcase-route" data-showcase={feature}>
+    <main className="showcase-route" data-showcase={feature}>
+      <h1 className="showcase-route-title">Aperçu CADENCE — {label}</h1>
       <MusicContext.Provider value={music}>
         <div className="showcase-inert" inert>
           <Header
@@ -463,16 +465,14 @@ export function ShowcaseRoute({ feature }: { feature: PreviewFeature }) {
             tab={tab}
             readOnly={false}
           />
-          <main className="page-limit workspace">
+          <div className="page-limit workspace">
             <Banner plan={plan} format={previewFormat} open={() => {}} readOnly />
             <FeatureScreen feature={feature} plan={plan} room={room} />
-          </main>
+          </div>
         </div>
       </MusicContext.Provider>
-      <span className="showcase-route-label">
-        {previewFeatures.find((item) => item.id === feature)?.label} · exemple local
-      </span>
-    </div>
+      <span className="showcase-route-label">{label} · exemple local</span>
+    </main>
   );
 }
 
@@ -617,7 +617,7 @@ export function Landing() {
             </div>
             <p className="hero-signature">CADENCE <span /> Chaque événement a son rythme.</p>
           </div>
-          <a className="hero-scroll" href="#fonctions" aria-label="Découvrir les fonctionnalités">
+          <a className="hero-scroll" href="#fonctions" aria-label="Dérouler — découvrir les fonctionnalités">
             <span /> Dérouler
           </a>
         </section>
@@ -649,7 +649,6 @@ export function Landing() {
                     className="event-card"
                     href={eventStartHref(connected, format.id)}
                     data-format-id={format.id}
-                    aria-label={`Créer un événement · ${format.name}`}
                   >
                     <span className="event-card-image">
                       <img src={format.cover} alt="" loading="lazy" width="640" height="480" />

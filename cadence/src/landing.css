@@ -300,7 +300,7 @@
 }
 .showcase-index {
   padding-top: 3px;
-  color: #898982;
+  color: #6b6c66;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.12em;
@@ -316,7 +316,7 @@
 .showcase-caption p {
   max-width: 43em;
   margin: 5px 0 0;
-  color: #777771;
+  color: #6b6c66;
   font-size: 12px;
   line-height: 1.55;
 }
@@ -401,7 +401,7 @@
 }
 .chrome-brand,
 .chrome-mark {
-  color: #777872;
+  color: #6b6c66;
   font-size: 8px;
   font-weight: 650;
   letter-spacing: 0.13em;
@@ -503,7 +503,7 @@
 }
 .showcase-footnote {
   margin: 23px 0 0;
-  color: #777771;
+  color: #6b6c66;
   text-align: center;
   font-size: 10px;
   letter-spacing: 0.025em;
@@ -657,7 +657,7 @@
 }
 .footer-brand > span:last-child {
   padding-left: 47px;
-  color: #777771;
+  color: #6b6c66;
   font-size: 11px;
 }
 .footer-actions {
@@ -685,7 +685,7 @@
   min-height: 44px;
   padding-top: 14px;
   border-top: 1px solid #e4e3de;
-  color: #8a8a83;
+  color: #6b6c66;
   font-size: 9px;
   letter-spacing: 0.12em;
 }
@@ -703,6 +703,17 @@
   overflow: hidden;
   color: var(--ink);
   background: var(--surface);
+}
+.showcase-route-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 .showcase-inert {
   min-height: 100dvh;
@@ -1333,6 +1344,32 @@
   }
   .showcase-route .workspace {
     padding-top: 12px;
+  }
+}
+@media (max-width: 350px) {
+  .landing-header-inner {
+    gap: 6px;
+  }
+  .landing-logo .wordmark {
+    font-size: 12px;
+    letter-spacing: 0.05em;
+  }
+  .landing-logo .wordmark svg {
+    width: 26px;
+    height: 26px;
+  }
+  .landing-nav {
+    gap: 4px;
+  }
+  .landing-nav a {
+    font-size: 9px;
+  }
+  .landing-nav a:last-child {
+    padding-inline: 5px;
+  }
+  .feature-selector {
+    margin-right: -16px;
+    padding-right: 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
