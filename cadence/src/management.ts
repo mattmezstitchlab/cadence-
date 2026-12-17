@@ -67,6 +67,7 @@ export type SiteConfig = {
   cover: string;
   gallery: string[];
   passes: SitePass[];
+  coverPublished: boolean;
   titleFont: 'serif' | 'sans';
   tone: 'ink' | 'paper';
 };

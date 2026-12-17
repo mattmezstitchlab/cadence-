@@ -2,18 +2,19 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { decideRsvp, guardRevision, projectSite, tokenOK } from '../server/site.js';
+import { decideRsvp, guardRevision, hashToken, projectSite, tokenOK } from '../server/site.js';
 import { openPublic } from '../server/public-db.js';
 import worker, { allowed } from '../worker/public.js';
 
 const tokenA = 'a'.repeat(43);
 const tokenB = 'b'.repeat(43);
+const digestA = hashToken(tokenA);
 const now = Date.parse('2026-06-01T00:00:00Z');
 const lea = { id: 'g1', first: 'Léa', last: 'Martin', status: 'pending', email: 'lea@example.test', phone: '0601' };
 const homonym = { id: 'g2', first: 'Léa', last: 'Martin', status: 'pending', email: 'autre@example.test', phone: '0602' };
 const passes = [
-  { guestId: 'g1', token: tokenA, expiresAt: '2099-01-01T00:00:00.000Z', revokedAt: null },
-  { guestId: 'g2', token: tokenB, expiresAt: '2099-01-01T00:00:00.000Z', revokedAt: null },
+  { guestId: 'g1', token: digestA, expiresAt: '2099-01-01T00:00:00.000Z', revokedAt: null },
+  { guestId: 'g2', token: hashToken(tokenB), expiresAt: '2099-01-01T00:00:00.000Z', revokedAt: null },
 ];
 
 function jwt(role) {
@@ -90,6 +91,7 @@ test('a private moment stays out of the public program and tokens stay out of th
   assert.deepEqual(view.program.map((moment) => moment.name), ['Public']);
   const encoded = JSON.stringify(view);
   assert.equal(encoded.includes(tokenA), false);
+  assert.equal(encoded.includes(digestA), false);
   assert.equal(encoded.includes('Brief interne'), false);
   assert.equal(encoded.includes('0600000000'), false);
   assert.equal(encoded.includes('secret'), false);
@@ -130,21 +132,40 @@ test('the public worker refuses every route except the mini-site and its assets'
   assert.equal(page.headers.get('cache-control'), 'no-store');
   assert.equal(page.headers.get('referrer-policy'), 'no-referrer');
   const service = jwt('service_role');
+  const dedicated = jwt('cadence_public');
   assert.equal(openPublic({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLIC_KEY: service }), null);
   assert.equal(
     openPublic({
       NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co',
-      SUPABASE_PUBLIC_KEY: 'dedicated',
-      SUPABASE_SERVICE_ROLE_KEY: 'dedicated',
+      SUPABASE_PUBLIC_KEY: dedicated,
+      SUPABASE_SERVICE_ROLE_KEY: dedicated,
     }),
     null,
   );
+  assert.equal(
+    openPublic({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLIC_KEY: 'sb_secret_live' }),
+    null,
+  );
+  assert.equal(
+    openPublic({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLIC_KEY: 'sb_publishable_live' }),
+    null,
+  );
+  assert.equal(openPublic({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLIC_KEY: jwt('anon') }), null);
+  assert.equal(openPublic({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLIC_KEY: 'not-a-jwt' }), null);
+  assert.ok(openPublic({ NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co', SUPABASE_PUBLIC_KEY: dedicated }));
   const sql = readFileSync(new URL('../migrations/proposed/0005_public_site.sql', import.meta.url), 'utf8');
   const workerSource = readFileSync(new URL('../worker/public.js', import.meta.url), 'utf8');
   const current = readFileSync(new URL('../worker/index.js', import.meta.url), 'utf8');
   assert.match(sql, /revokedAt/);
   assert.match(sql, /expiresAt/);
   assert.match(sql, /cadence_public/);
+  assert.match(sql, /extensions\.digest/);
+  assert.match(sql, /event_public_covers/);
+  assert.match(sql, /search_path = ''/);
+  assert.match(sql, /grant cadence_public to authenticator/);
+  assert.match(sql, /errcode = '40001'/);
+  assert.doesNotMatch(sql, /alter [^;]*owner to cadence_public/i);
+  assert.doesNotMatch(sql, /grant usage on schema extensions to cadence_public/);
   assert.doesNotMatch(sql, /insert into public\.event_seating/i);
   assert.match(sql, /moment->>'public' = 'true'/);
   assert.match(workerSource, /site-read/);

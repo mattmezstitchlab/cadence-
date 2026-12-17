@@ -1,22 +1,72 @@
--- PROPOSITION À VALIDER. Ne pas appliquer sur Supabase sans accord explicite.
--- Cette migration ne modifie aucune table existante.
--- Elle crée le rôle cadence_public, sans droit de lecture directe,
--- et deux fonctions qui ne renvoient ni jeton, ni donnée privée.
--- Le Worker public doit utiliser une clé de ce rôle, jamais la clé service_role.
+-- PROPOSITION À VALIDER. Ne pas appliquer sur la base active sans accord explicite.
+-- Le rôle cadence_public n'a aucun droit de table. PostgREST ne peut l'incarner
+-- que si authenticator en est membre et que le JWT porte role=cadence_public.
+-- Les clés sb_secret_ et sb_publishable_ ne peuvent pas viser ce rôle.
+-- L'identifiant serveur est un JWT HS256 { "role": "cadence_public", "iss": "supabase" },
+-- signé avec le secret JWT du projet, jamais avec la clé service_role.
+-- Rotation : émettre un nouveau JWT et remplacer le secret Worker SUPABASE_PUBLIC_KEY.
+-- Coupure immédiate : revoke cadence_public from authenticator.
+-- Ne pas régénérer le secret JWT du projet : les sessions des comptes seraient invalidées.
+-- Les fonctions restent propriété du rôle de migration (postgres), SECURITY DEFINER,
+-- search_path vide. Ne pas les donner à cadence_public.
+-- Les jetons RSVP sont des empreintes SHA-256. La couverture publiée est une copie
+-- distincte : le bucket privé cadence-files n'est ni ouvert ni lisible par ce rôle.
+
+create schema if not exists extensions;
+do $crypto$
+begin
+  if not exists (select 1 from pg_extension where extname = 'pgcrypto') then
+    create extension pgcrypto with schema extensions;
+  elsif not exists (
+    select 1
+    from pg_extension extension
+    join pg_namespace namespace on namespace.oid = extension.extnamespace
+    where extension.extname = 'pgcrypto' and namespace.nspname = 'extensions'
+  ) then
+    raise exception 'pgcrypto doit rester dans le schema extensions';
+  end if;
+end
+$crypto$;
 
 do $role$
 begin
   if not exists (select 1 from pg_roles where rolname = 'cadence_public') then
-    create role cadence_public nologin noinherit;
+    create role cadence_public nologin noinherit nobypassrls;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticator') then
+    grant cadence_public to authenticator;
   end if;
 end
 $role$;
+
+create table if not exists public.event_public_covers (
+  event_id text primary key references public.events (id) on delete cascade,
+  mime text not null check (mime in ('image/jpeg', 'image/png', 'image/webp')),
+  bytes bytea not null check (octet_length(bytes) between 1 and 1500000),
+  published_at timestamptz not null default now()
+);
+
+alter table public.event_public_covers enable row level security;
+revoke all on public.event_public_covers from public, anon, authenticated, cadence_public;
+revoke all on all tables in schema public from cadence_public;
+revoke all on all sequences in schema public from cadence_public;
+
+do $storage$
+begin
+  if exists (select 1 from pg_namespace where nspname = 'storage') then
+    execute 'revoke all on schema storage from cadence_public';
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant select, insert, update, delete on public.event_public_covers to service_role;
+  end if;
+end
+$storage$;
 
 create or replace function public.cadence_public_site(site_key text, invite_token text)
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $function$
 declare
   matches integer;
@@ -25,9 +75,12 @@ declare
   open text[];
   format_name text;
   cover_path text;
+  cover_mime text;
+  cover_image text := '';
   guest jsonb;
   greeting text := '';
   can_reply boolean := false;
+  digest text;
 begin
   if site_key is null or site_key !~ '^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$' then
     return null;
@@ -51,7 +104,19 @@ begin
     into format_name, cover_path
   from public.event_formats
   where id = event.format_id;
-  if invite_token is not null and 'rsvp' = any(open) then
+  if 'cover' = any(open) then
+    select mime, replace(encode(bytes, 'base64'), E'\n', '')
+      into cover_mime, cover_image
+    from public.event_public_covers
+    where event_id = event.id;
+    if cover_image is not null and cover_mime in ('image/jpeg', 'image/png', 'image/webp') then
+      cover_image := 'data:' || cover_mime || ';base64,' || cover_image;
+    else
+      cover_image := '';
+    end if;
+  end if;
+  if invite_token is not null and invite_token ~ '^[A-Za-z0-9_-]{43}$' and 'rsvp' = any(open) then
+    digest := encode(extensions.digest(convert_to(invite_token, 'UTF8'), 'sha256'::text), 'hex');
     select person into guest
     from public.event_seating seating
     cross join lateral jsonb_array_elements(seating.people) person
@@ -59,8 +124,9 @@ begin
       and person->>'id' = (
         select pass->>'guestId'
         from jsonb_array_elements(coalesce(site->'passes', '[]'::jsonb)) pass
-        where pass->>'token' = invite_token
-          and pass->>'revokedAt' is null
+        where pass->>'token' = digest
+          and coalesce(pass->>'revokedAt', '') = ''
+          and pass->>'expiresAt' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
           and (pass->>'expiresAt')::timestamptz > now()
         limit 1
       )
@@ -77,7 +143,7 @@ begin
     'tone', site->>'tone',
     'titleFont', site->>'titleFont',
     'sections', to_jsonb(open),
-    'cover', case when 'cover' = any(open) then jsonb_build_object('image', '', 'fallback', coalesce(cover_path, ''), 'venue', coalesce(event.venue, '')) else null end,
+    'cover', case when 'cover' = any(open) then jsonb_build_object('image', cover_image, 'fallback', coalesce(cover_path, ''), 'venue', coalesce(event.venue, '')) else null end,
     'story', case when 'story' = any(open) then coalesce(site->>'story', '') else '' end,
     'program', case when 'program' = any(open) then (
       select coalesce(jsonb_agg(jsonb_build_object(
@@ -122,7 +188,7 @@ create or replace function public.cadence_public_rsvp(site_key text, invite_toke
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $function$
 declare
   matches integer;
@@ -132,6 +198,7 @@ declare
   guest jsonb;
   seating public.event_seating%rowtype;
   written integer;
+  digest text;
 begin
   if answer not in ('confirmed', 'declined') then
     return null;
@@ -159,21 +226,31 @@ begin
   ) then
     return null;
   end if;
+  digest := encode(extensions.digest(convert_to(invite_token, 'UTF8'), 'sha256'::text), 'hex');
   select item into pass
   from jsonb_array_elements(coalesce(site->'passes', '[]'::jsonb)) item
-  where item->>'token' = invite_token
+  where item->>'token' = digest
   limit 1;
-  if pass is null or pass->>'revokedAt' is not null or (pass->>'expiresAt')::timestamptz <= now() then
+  if pass is null
+     or coalesce(pass->>'revokedAt', '') <> ''
+     or pass->>'expiresAt' !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
+     or (pass->>'expiresAt')::timestamptz <= now() then
     return null;
   end if;
   select * into seating from public.event_seating where event_id = event.id;
   if seating is null then
     return null;
   end if;
+  if (
+    select count(*)
+    from jsonb_array_elements(seating.people) person
+    where person->>'id' = pass->>'guestId'
+  ) <> 1 then
+    return null;
+  end if;
   select person into guest
   from jsonb_array_elements(seating.people) person
-  where person->>'id' = pass->>'guestId'
-  limit 1;
+  where person->>'id' = pass->>'guestId';
   if guest is null then
     return null;
   end if;
@@ -188,8 +265,9 @@ begin
               then person || jsonb_build_object('status', answer, 'reply', to_char(now(), 'YYYY-MM-DD'))
             else person
           end
+          order by ordinality
         )
-        from jsonb_array_elements(people) person
+        from jsonb_array_elements(people) with ordinality as listed(person, ordinality)
       ),
       journal = coalesce(journal, '[]'::jsonb) || jsonb_build_array(jsonb_build_object(
         'id', gen_random_uuid(),
@@ -197,7 +275,7 @@ begin
         'author', 'Invité',
         'entity', pass->>'guestId',
         'kind', 'Présence',
-        'message', trim(both from coalesce(guest->>'first', '') || ' ' || coalesce(guest->>'last', ''))
+        'message', btrim(coalesce(guest->>'first', '') || ' ' || coalesce(guest->>'last', ''))
           || ' : ' || case when answer = 'confirmed' then 'Accepté' else 'Refusé' end
       )),
       revision = revision + 1
@@ -215,4 +293,40 @@ revoke all on function public.cadence_public_site(text, text) from public, anon,
 revoke all on function public.cadence_public_rsvp(text, text, text) from public, anon, authenticated;
 grant execute on function public.cadence_public_site(text, text) to cadence_public;
 grant execute on function public.cadence_public_rsvp(text, text, text) to cadence_public;
+grant usage on schema public to cadence_public;
+
+-- Le paramètre window_start porte le même nom que la colonne. Le SQL dynamique
+-- évite le conflit plpgsql et permet un search_path vide, sans changer l'appel.
+create or replace function public.consume_quota(
+  bucket_key text,
+  window_start timestamptz,
+  max_hits integer
+)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $quota$
+declare
+  current_hits integer;
+begin
+  if bucket_key is null or char_length(bucket_key) < 8 or char_length(bucket_key) > 200
+     or max_hits < 1 or max_hits > 10000 or window_start is null then
+    raise exception 'quota' using errcode = 'P0001';
+  end if;
+  execute
+    'insert into public.request_limits as limits (bucket, window_start, hits)
+     values ($1, $2, 1)
+     on conflict (bucket, window_start)
+     do update set hits = limits.hits + 1
+     returning hits'
+    into current_hits
+    using bucket_key, window_start;
+  if current_hits > max_hits then
+    raise exception 'quota' using errcode = 'P0001';
+  end if;
+  return current_hits;
+end;
+$quota$;
+
 grant execute on function public.consume_quota(text, timestamptz, integer) to cadence_public;

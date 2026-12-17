@@ -1,7 +1,7 @@
 import supabase from './db-client.js';
 import { applyApiHeaders } from '../server/http.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { apiError, hydrate, prepareUpdate, unpack } from '../server/operations.js';
+import { apiError, hydrate, prepareUpdate, syncPublicCover, unpack } from '../server/operations.js';
 import { account } from '../server/identity.js';
 import { shareOpen, sharePatch } from '../server/links.js';
 import { charge } from '../server/quota.js';
@@ -162,6 +162,11 @@ async function removeEventRows(eventId) {
     if (deleted.error && deleted.error.code !== '42P01') throw deleted.error;
   }
 }
+function coverShift(before, after) {
+  const live = (site) => site?.coverPublished === true;
+  if (!live(before) && !live(after)) return false;
+  return live(before) !== live(after) || before?.cover !== after?.cover;
+}
 const changed = 'Le planning a été modifié dans une autre fenêtre. Il a été actualisé, veuillez réessayer.';
 export default async function handler(req, res) {
   applyApiHeaders(req, res);
@@ -280,18 +285,34 @@ export default async function handler(req, res) {
       if (!previous.data) return res.status(409).json({ error: changed });
       if (typeof body.share === 'boolean') Object.assign(plan, sharePatch(previous.data, body.share));
       const updated = await prepareUpdate(previous.data, plan, body.event.book);
+      const priorSite = unpack(previous.data).book?.site;
+      const nextSite = updated.providers?.book?.site;
+      const shifting = coverShift(priorSite, nextSite);
+      if (shifting) await syncPublicCover(body.id, nextSite?.coverPublished === true ? nextSite : { coverPublished: false });
       // The revision check makes multi-moment changes atomic and prevents lost updates.
-      const { data, error } = await supabase
-        .from('events')
-        .update({ ...updated, owner_id: user.id, revision: body.revision + 1 })
-        .eq('id', body.id)
-        .eq('workspace', workspace)
-        .eq('owner_id', user.id)
-        .eq('revision', body.revision)
-        .select('*')
-        .maybeSingle();
-      if (error) throw error;
-      if (!data) return res.status(409).json({ error: changed });
+      let data;
+      let error;
+      try {
+        const saved = await supabase
+          .from('events')
+          .update({ ...updated, owner_id: user.id, revision: body.revision + 1 })
+          .eq('id', body.id)
+          .eq('workspace', workspace)
+          .eq('owner_id', user.id)
+          .eq('revision', body.revision)
+          .select('*')
+          .maybeSingle();
+        data = saved.data;
+        error = saved.error;
+      } catch (err) {
+        if (shifting) await syncPublicCover(body.id, priorSite?.coverPublished === true ? priorSite : { coverPublished: false }).catch(() => {});
+        throw err;
+      }
+      if (error || !data) {
+        if (shifting) await syncPublicCover(body.id, priorSite?.coverPublished === true ? priorSite : { coverPublished: false }).catch(() => {});
+        if (error) throw error;
+        return res.status(409).json({ error: changed });
+      }
       return res.status(200).json(visible(unpack(data)));
     }
     if (req.method === 'DELETE') {

@@ -5,7 +5,7 @@ import type { Guest, SiteConfig } from './management';
 import type { Commit } from './model';
 import { cachedPhoto, rememberPhoto, watchPhotos } from './faces';
 import { useMusic } from './music';
-import { PASS_DAYS, defaultSite, projectSite, sanitizeSite } from '../server/site.js';
+import { PASS_DAYS, defaultSite, hashToken, projectSite, sanitizeSite } from '../server/site.js';
 import { SiteCanvas, type SiteViewData } from './SiteView';
 import { PublicMomentButton } from './ui';
 
@@ -55,6 +55,7 @@ export function Minisite({
   const [frame, setFrame] = useState<'desktop' | 'mobile'>('desktop');
   const [problem, setProblem] = useState('');
   const [people, setPeople] = useState<Guest[]>([]);
+  const [issued, setIssued] = useState<Record<string, string>>({});
   const [, refresh] = useState(0);
   useEffect(() => watchPhotos(() => refresh((value) => value + 1)), []);
   useEffect(() => {
@@ -120,6 +121,10 @@ export function Minisite({
     const clean = sanitizeSite(site) as SiteConfig | null;
     if (!clean) {
       setProblem('Vérifiez les textes et les liens HTTPS du mini-site.');
+      return;
+    }
+    if (clean.coverPublished && !clean.cover) {
+      setProblem('Choisissez une photo avant de la publier.');
       return;
     }
     setProblem('');
@@ -226,6 +231,14 @@ export function Minisite({
                 event.target.value = '';
               }}
             />
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={site.coverPublished === true}
+              onChange={(event) => setSite({ ...site, coverPublished: event.target.checked })}
+            />
+            Publier cette photo sur le mini-site
           </label>
           <label className="btn slim file-pick">
             Ajouter à la galerie
@@ -341,11 +354,14 @@ export function Minisite({
           {people.map((guest) => {
             const pass = site.passes.find((item) => item.guestId === guest.id && !item.revokedAt && Date.parse(item.expiresAt) > Date.now());
             const label = `${guest.first} ${guest.last}`.trim();
+            const secret = issued[guest.id];
             return (
               <div className="site-pass" key={guest.id}>
                 <span>{label}</span>
-                {pass && site.key ? (
-                  <input readOnly aria-label={`Lien de ${label}`} value={`${location.origin}/?site=${site.key}&invite=${pass.token}`} />
+                {pass && site.key && secret ? (
+                  <input readOnly aria-label={`Lien de ${label}`} value={`${location.origin}/?site=${site.key}&invite=${secret}`} />
+                ) : pass && site.key ? (
+                  <span>Lien actif</span>
                 ) : (
                   <span>Lien personnel inactif</span>
                 )}
@@ -356,13 +372,19 @@ export function Minisite({
                     let raw = '';
                     for (const byte of bytes) raw += String.fromCharCode(byte);
                     const token = btoa(raw).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/g, '');
+                    const digest = hashToken(token);
+                    if (!digest) {
+                      setProblem('Le lien personnel n’a pas pu être créé.');
+                      return;
+                    }
+                    setIssued((current) => ({ ...current, [guest.id]: token }));
                     setSite({
                       ...site,
                       passes: [
                         ...site.passes.filter((item) => item.guestId !== guest.id),
                         {
                           guestId: guest.id,
-                          token,
+                          token: digest,
                           expiresAt: new Date(Date.now() + PASS_DAYS * 86400000).toISOString(),
                           revokedAt: null,
                         },
@@ -374,14 +396,19 @@ export function Minisite({
                 </button>
                 <button
                   type="button"
-                  onClick={() =>
+                  onClick={() => {
+                    setIssued((current) => {
+                      const next = { ...current };
+                      delete next[guest.id];
+                      return next;
+                    });
                     setSite({
                       ...site,
                       passes: site.passes.map((item) =>
                         item.guestId === guest.id ? { ...item, revokedAt: new Date().toISOString() } : item,
                       ),
-                    })
-                  }
+                    });
+                  }}
                 >
                   Révoquer
                 </button>
@@ -389,6 +416,8 @@ export function Minisite({
             );
           })}
           <p className="form-note">
+            Le secret d’un lien n’est affiché qu’au moment de sa création. Il est enregistré uniquement sous forme
+            d’empreinte. Décocher la publication retire la photo copiée pour le mini-site ; le dossier privé reste fermé.
             L’espace organisateur reste protégé par Cloudflare Access. Ce lien ne publie pas le mini-site sur
             l’adresse actuelle : il sera servi plus tard sur un nom d’hôte distinct, sans ouvrir les données privées.
           </p>

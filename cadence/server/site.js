@@ -30,11 +30,82 @@ const hiddenByFormat = {
 export const uid = (value) => typeof value === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value);
 const identifier = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(value);
 export const tokenOK = (value) => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
+export const hashOK = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const text = (value, max) => typeof value === 'string' && value.length <= max;
 const stamp = (value) => typeof value === 'string' && value.length <= 40 && Number.isFinite(Date.parse(value));
 export const READ_LIMIT = 60;
 export const WRITE_LIMIT = 8;
 export const PASS_DAYS = 90;
+
+function sha256(value) {
+  function rotate(x, n) {
+    return (x >>> n) | (x << (32 - n));
+  }
+  const k = [];
+  const iv = [];
+  const composite = {};
+  for (let candidate = 2, count = 0; count < 64; candidate++) {
+    if (composite[candidate]) continue;
+    for (let i = 0; i < 313; i += candidate) composite[i] = candidate;
+    iv[count] = (Math.pow(candidate, 0.5) * 4294967296) | 0;
+    k[count] = (Math.pow(candidate, 1 / 3) * 4294967296) | 0;
+    count++;
+  }
+  let ascii = value + '\x80';
+  while (ascii.length % 64 !== 56) ascii += '\x00';
+  const words = [];
+  for (let i = 0; i < ascii.length; i++) {
+    const code = ascii.charCodeAt(i);
+    words[i >> 2] = (words[i >> 2] || 0) | (code << ((3 - (i % 4)) * 8));
+  }
+  words.push((value.length * 8 / 4294967296) | 0);
+  words.push(value.length * 8);
+  const hash = iv.slice();
+  for (let offset = 0; offset < words.length; offset += 16) {
+    const w = words.slice(offset, offset + 16);
+    const start = hash.slice();
+    for (let i = 0; i < 64; i++) {
+      let next = w[i];
+      if (i >= 16) {
+        const w15 = w[i - 15];
+        const w2 = w[i - 2];
+        next =
+          (w[i - 16] +
+            (rotate(w15, 7) ^ rotate(w15, 18) ^ (w15 >>> 3)) +
+            w[i - 7] +
+            (rotate(w2, 17) ^ rotate(w2, 19) ^ (w2 >>> 10))) |
+          0;
+      }
+      w[i] = next;
+      const e = hash[4];
+      const a = hash[0];
+      const temp1 =
+        (hash[7] +
+          (rotate(e, 6) ^ rotate(e, 11) ^ rotate(e, 25)) +
+          ((e & hash[5]) ^ (~e & hash[6])) +
+          k[i] +
+          next) |
+        0;
+      const temp2 = (rotate(a, 2) ^ rotate(a, 13) ^ rotate(a, 22)) + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+      hash.pop();
+      hash.unshift((temp1 + temp2) | 0);
+      hash[4] = (hash[4] + temp1) | 0;
+    }
+    for (let i = 0; i < 8; i++) hash[i] = (hash[i] + start[i]) | 0;
+  }
+  let result = '';
+  for (let i = 0; i < 8; i++) {
+    for (let shift = 3; shift >= 0; shift--) {
+      const byte = (hash[i] >> (shift * 8)) & 255;
+      result += byte.toString(16).padStart(2, '0');
+    }
+  }
+  return result;
+}
+
+export function hashToken(token) {
+  return tokenOK(token) ? sha256(token) : '';
+}
 const https = (value) => {
   if (!text(value, 300) || !/^https:\/\//i.test(value)) return false;
   try {
@@ -59,6 +130,7 @@ export function defaultSite(formatId) {
     cover: '',
     gallery: [],
     passes: [],
+    coverPublished: false,
     titleFont: 'serif',
     tone: 'paper',
   };
@@ -94,7 +166,7 @@ export function sanitizeSite(input) {
   const tokens = new Set();
   const guests = new Set();
   for (const pass of rawPasses) {
-    if (!pass || !identifier(pass.guestId) || !tokenOK(pass.token) || !stamp(pass.expiresAt)) return null;
+    if (!pass || !identifier(pass.guestId) || !hashOK(pass.token) || !stamp(pass.expiresAt)) return null;
     if (!(pass.revokedAt === null || stamp(pass.revokedAt))) return null;
     if (tokens.has(pass.token) || guests.has(pass.guestId)) return null;
     tokens.add(pass.token);
@@ -121,6 +193,7 @@ export function sanitizeSite(input) {
     passes,
     titleFont: input.titleFont,
     tone: input.tone,
+    coverPublished: input.coverPublished === true,
   };
 }
 
@@ -190,8 +263,9 @@ export function projectSite(event, assets = {}, preview = false) {
 }
 
 export function matchPass(passes, token, people, now = Date.now()) {
-  if (!tokenOK(token)) return { ok: false, reason: 'invalid' };
-  const pass = (passes || []).find((item) => item.token === token);
+  const digest = hashToken(token);
+  if (!digest) return { ok: false, reason: 'invalid' };
+  const pass = (passes || []).find((item) => item.token === digest);
   if (!pass) return { ok: false, reason: 'invalid' };
   if (pass.revokedAt) return { ok: false, reason: 'revoked' };
   if (!stamp(pass.expiresAt) || Date.parse(pass.expiresAt) <= now) return { ok: false, reason: 'expired' };

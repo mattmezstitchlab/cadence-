@@ -14,27 +14,34 @@ async function eventByKey(key) {
   return hydrate(found.data[0]);
 }
 
-async function picture(event, id) {
-  const docs = [...(event.book?.docs || []), ...(event.providers || []).flatMap((provider) => provider.docs || [])];
-  const doc = docs.find((item) => item.id === id);
-  if (!doc || !String(doc.type || '').startsWith('image/')) return '';
-  const file = await supabase.storage.from('cadence-files').download(`${event.id}/${id}`);
-  if (file.error || !file.data) return '';
-  const bytes = Buffer.from(await file.data.arrayBuffer());
-  if (!bytes.length || bytes.length > 1500000) return '';
-  const base64 = bytes.toString('base64');
-  const mime = base64.startsWith('iVBOR') ? 'image/png' : base64.startsWith('UklGR') ? 'image/webp' : 'image/jpeg';
-  return `data:${mime};base64,${base64}`;
+function missingCoverTable(error) {
+  const message = `${error?.message || ''} ${error?.details || ''}`;
+  return error?.code === '42P01' || error?.code === 'PGRST205' || message.includes('event_public_covers');
+}
+
+function coverUrl(mime, raw) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime)) return '';
+  let bytes = null;
+  if (typeof raw === 'string' && raw.startsWith('\\x')) bytes = Buffer.from(raw.slice(2), 'hex');
+  else if (typeof raw === 'string' && raw.length) bytes = Buffer.from(raw, 'base64');
+  else if (raw instanceof Uint8Array) bytes = Buffer.from(raw);
+  if (!bytes?.length || bytes.length > 1500000) return '';
+  return `data:${mime};base64,${bytes.toString('base64')}`;
 }
 
 async function present(event) {
   const site = event.book?.site;
   const open = new Set((site?.sections || []).filter((section) => section.visible).map((section) => section.id));
-  const wanted = [];
-  if (open.has('cover') && site?.cover) wanted.push(site.cover);
-  if (open.has('gallery')) wanted.push(...(site.gallery || []));
   const images = {};
-  for (const id of wanted) images[id] = await picture(event, id);
+  if (open.has('cover') && site?.cover) {
+    const row = await supabase.from('event_public_covers').select('mime,bytes').eq('event_id', event.id).maybeSingle();
+    if (row.error) {
+      if (!missingCoverTable(row.error)) throw row.error;
+    } else if (row.data) {
+      const url = coverUrl(row.data.mime, row.data.bytes);
+      if (url) images[site.cover] = url;
+    }
+  }
   const format = await supabase.from('event_formats').select('name,cover').eq('id', event.format_id).maybeSingle();
   if (format.error) throw format.error;
   const playlist = await supabase.from('event_playlists').select('songs').eq('event_id', event.id).maybeSingle();

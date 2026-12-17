@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { decideRsvp, defaultSite, guardRevision, projectSite, sanitizeSite, sectionIds } from '../server/site.js';
+import { createHash } from 'node:crypto';
+import { decideRsvp, defaultSite, guardRevision, hashToken, projectSite, sanitizeSite, sectionIds } from '../server/site.js';
 
 const formats = JSON.parse(readFileSync(new URL('../migrations/seeds/event_formats.json', import.meta.url), 'utf8'));
 const secret = {
@@ -106,6 +107,9 @@ test('the public projection drops private, financial and personal fields', () =>
 
 test('an RSVP requires a guest token and never creates an unknown guest', () => {
   const token = 'a'.repeat(43);
+  const digest = hashToken(token);
+  assert.equal(digest, createHash('sha256').update(token).digest('hex'));
+  assert.equal(hashToken('abc'), '');
   const people = [
     {
       id: 'g1',
@@ -119,15 +123,25 @@ test('an RSVP requires a guest token and never creates an unknown guest', () => 
       extra: 0,
     },
   ];
-  const passes = [{ guestId: 'g1', token, expiresAt: '2099-01-01T00:00:00.000Z', revokedAt: null }];
+  const passes = [{ guestId: 'g1', token: digest, expiresAt: '2099-01-01T00:00:00.000Z', revokedAt: null }];
   const updated = decideRsvp(people, passes, token, 'confirmed', Date.parse('2026-01-01'));
   assert.equal(updated.people.length, 1);
   assert.equal(updated.people[0].status, 'confirmed');
   assert.equal(updated.people[0].email, 'lea@example.test');
   const replay = decideRsvp(updated.people, passes, token, 'confirmed', Date.parse('2026-01-01'));
   assert.equal(replay.unchanged, true);
+  assert.equal(decideRsvp(people, passes, digest, 'declined').ok, false);
   assert.equal(decideRsvp(people, passes, 'b'.repeat(43), 'declined').ok, false);
+  assert.equal(
+    sanitizeSite({
+      ...defaultSite('mariage'),
+      passes: [{ guestId: 'g1', token, expiresAt: '2099-01-01T00:00:00.000Z', revokedAt: null }],
+    }),
+    null,
+  );
+  assert.equal(sanitizeSite({ ...defaultSite('mariage'), passes: [{ ...passes[0] }] })?.passes[0].token, digest);
   assert.equal(sanitizeSite({ ...defaultSite('mariage'), pot: 'http://example.test' }), null);
+  assert.equal(sanitizeSite(defaultSite('mariage'))?.coverPublished, false);
   assert.equal(guardRevision({ revision: 2, people }, 1, people).conflict, true);
 });
 
@@ -142,6 +156,11 @@ test('the editor stays inside the event and the public page is separate', () => 
   assert.match(editor, /Mobile/);
   assert.match(css, /\.site-frame\.mobile/);
   assert.match(api, /projectSite/);
+  assert.match(api, /event_public_covers/);
+  assert.doesNotMatch(api, /cadence-files/);
   assert.doesNotMatch(api, /budget/);
   assert.match(api, /saveRoom/);
+  assert.match(editor, /hashToken/);
+  assert.match(editor, /coverPublished/);
+  assert.doesNotMatch(editor, /invite=\$\{pass\.token\}/);
 });
