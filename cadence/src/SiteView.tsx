@@ -148,18 +148,50 @@ function musicList(songs: SiteViewData['music']) {
   ));
 }
 
-function DayView({ view }: { view: SiteViewData }) {
+function DayView({ view, preview }: { view: SiteViewData; preview: boolean }) {
   const now = useNow();
   const timezone = view.timezone || 'Europe/Paris';
-  const minute = zonedMinutes(now, timezone);
-  const running = view.program.filter((moment) => moment.day === 0);
-  const current = running.find((moment) => asMinutes(moment.start) <= minute && minute < asMinutes(moment.end)) || null;
-  const next = running.find((moment) => asMinutes(moment.start) > minute) || null;
+  const [simulation, setSimulation] = useState<number | null>(null);
+  const localDate = new Intl.DateTimeFormat('sv-SE', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+  const offset = Math.round((Date.parse(localDate) - Date.parse(view.date)) / 86400000);
+  const minute = preview && simulation !== null ? simulation : zonedMinutes(now, timezone);
+  const absolute = preview && simulation !== null ? simulation : offset * 1440 + minute;
+  const running = view.program.map(moment => {
+    const start = moment.day * 1440 + asMinutes(moment.start);
+    let end = moment.day * 1440 + asMinutes(moment.end);
+    if (end < start) end += 1440;
+    return { moment, start, end };
+  }).filter(item => Number.isFinite(item.start) && item.end > item.start).sort((a,b) => a.start-b.start);
+  const current = running.find(item => item.start <= absolute && absolute < item.end)?.moment || null;
+  const next = running.find(item => item.start > absolute)?.moment || null;
+  const point = (m: number, radius: number) => [160 + radius * Math.sin(m * Math.PI / 720), 160 - radius * Math.cos(m * Math.PI / 720)];
+  const clock = preview && simulation !== null ? String(Math.floor(minute / 60)).padStart(2,'0') + ':' + String(minute % 60).padStart(2,'0') : zonedClock(now, timezone);
   const blocks: Record<string, ReactNode> = {
     clock: (
       <section className="site-clock-block">
         <p className="site-kicker">Heure locale</p>
-        <p className="site-clock">{zonedClock(now, timezone)}</p>
+        <svg viewBox="0 0 320 320" role="img" aria-label={clock + ' — ' + (current?.name || 'Aucun moment en cours')} style={{width:'100%',maxWidth:340,display:'block',margin:'0 auto'}}>
+          <circle cx="160" cy="160" r="127" fill="none" stroke="currentColor" opacity=".15" />
+          {Array.from({length:96}, (_,i) => {
+            const [x1,y1] = point(i*15,119), [x2,y2] = point(i*15,i%4===0?108:115);
+            return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="currentColor" opacity={i%4===0?.65:.2}/>;
+          })}
+          {running.map(({start,end},i) => {
+            const base = (preview && simulation !== null ? 0 : offset)*1440;
+            const from = Math.max(0,start-base), to = Math.min(1440,end-base);
+            if (!(to>from)) return null;
+            const [x,y]=point(from,136), [ex,ey]=point(Math.min(to,from+1439.99),136);
+            return <path key={i} d={`M ${x} ${y} A 136 136 0 ${to-from>720?1:0} 1 ${ex} ${ey}`} fill="none" stroke={start<=absolute&&absolute<end?'#ad946c':'currentColor'} strokeWidth="8" opacity={start<=absolute&&absolute<end?1:.22}/>;
+          })}
+          {[0,6,12,18].map(h=>{const [x,y]=point(h*60,94);return <text key={h} x={x} y={y+4} textAnchor="middle" fontSize="11" fill="currentColor">{String(h).padStart(2,'0')}</text>})}
+          <circle cx={point(minute,136)[0]} cy={point(minute,136)[1]} r="6" fill="#ad946c"/>
+          <text x="160" y="139" textAnchor="middle" fontSize="10" letterSpacing="3" fill="currentColor">JOUR J</text>
+          <text x="160" y="180" textAnchor="middle" fontSize={clock.length>5?34:43} fontFamily="Georgia" fill="currentColor">{clock}</text>
+        </svg>
+        {preview && <div style={{display:'grid',gap:8}}>
+          <label>Simulation du Jour J <input aria-label="Heure simulée" type="range" min={0} max={1439} step={1} value={minute} onChange={event=>setSimulation(Number(event.target.value))} style={{width:'100%'}} /></label>
+          <button type="button" className="btn" onClick={()=>setSimulation(simulation===null?720:null)}>{simulation===null?'Simuler la journée':'Revenir à l’heure réelle'}</button>
+        </div>}
       </section>
     ),
     now: (
@@ -513,7 +545,7 @@ export function SiteCanvas({
   return (
     <article className={`public-site tone-${view.tone} font-${view.titleFont} phase-${phase}`}>
       {phase === 'day' ? (
-        <DayView view={view} />
+        <DayView view={view} preview={preview} />
       ) : phase === 'after' ? (
         <AfterView view={view} />
       ) : (
