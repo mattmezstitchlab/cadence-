@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import '../src/index.css';
 import { ShowcaseExperience } from '../src/Landing';
 
-function ReportHeight() {
+export function ReportHeight() {
   useEffect(() => {
     const send = () => {
       const height = Math.ceil(document.documentElement.scrollHeight);
