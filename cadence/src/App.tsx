@@ -31,6 +31,7 @@ import Guests from './Guests';
 import Planner from './Planner';
 import { Printable, Providers, Tasks } from './Views';
 import { Budget } from './Budget';
+import { Office } from './Office';
 import { Agenda } from './Agenda';
 import { Minisite } from './Minisite';
 import { PublicSite } from './SiteView';
@@ -40,7 +41,7 @@ const publicFormatIds = publicFormats.map((format) => format.id);
 function currentTab(): Tab {
   if (linkKey) return 'planning';
   const key = location.hash.replace(/^#\/?/, '');
-  return key === 'agenda' || key === 'budget' || key === 'taches' || key === 'prestataires' || key === 'invites' || key === 'site' || key === 'communication'
+  return key === 'bureau' || key === 'agenda' || key === 'budget' || key === 'taches' || key === 'prestataires' || key === 'invites' || key === 'site' || key === 'communication'
     ? key
     : 'planning';
 }
@@ -338,6 +339,7 @@ function Workspace() {
                 readOnly={readOnly}
                 offline={!readOnly && <OfflineButton plan={plan} />}
               />
+              {tab === 'bureau' && !readOnly && <Office plans={plans} navigate={navigate} visit={select} />}
               {tab === 'agenda' && !readOnly && <Agenda plans={plans} visit={(id, n) => { select(id, 'planning'); setDay(n); }} />}
               {tab === 'planning' && (
                 <Planner
