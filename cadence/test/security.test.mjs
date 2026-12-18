@@ -85,7 +85,11 @@ test('API routes stay JSON and are not the application shell', async () => {
     '/api/guests',
     '/api/music',
     '/api/site',
+    '/api/studio',
   ]);
+  const studio = await callHandler(routes['/api/studio'], new Request('https://cadence.example/api/studio'));
+  assert.equal(studio.status,401);
+  assert.match(studio.headers.get('content-type'), /application\/json/);
   const missing = apiResponse(404, 'Introuvable.');
   assert.equal(missing.status, 404);
   assert.deepEqual(await missing.json(), { error: 'Introuvable.' });

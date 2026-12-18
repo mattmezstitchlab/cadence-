@@ -294,6 +294,22 @@ try {
     }),
   });
   check('lost day revision is JSON 409', seat.status === 409 && seat.type.includes('json'), JSON.stringify(seat.body));
+  await json('http://127.0.0.1:8788/setup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({rows:{cadence_studio_spaces:[]}})});
+  const studioUrl='http://127.0.0.1:8788/api/studio';
+  const studioMade=await json(studioUrl,{method:'POST',headers:auth,body:JSON.stringify({template:{id:'metier-musicien',version:'1.1.0'},reuseIdentity:true})});
+  check('studio HTTP creates private source-based document',studioMade.status===201&&studioMade.body.draft.title==='Carte privée'&&studioMade.body.revision===1&&studioMade.body.template.id==='metier-musicien'&&!('owner_id' in studioMade.body),JSON.stringify(studioMade.body));
+  const studioId=studioMade.body.id;
+  const studioOther={...auth,authorization:'Bearer '+('z'.repeat(24))+'.'+('b'.repeat(24))+'.'+('c'.repeat(24))};
+  const stranger=await json(studioUrl+'?id='+studioId,{headers:studioOther});
+  check('studio HTTP rejects cross-account read',stranger.status===404);
+  const studioSaved=await json(studioUrl,{method:'PUT',headers:auth,body:JSON.stringify({id:studioId,revision:1,draft:{...studioMade.body.draft,title:'Site enregistré'}})});
+  check('studio HTTP saves revision',studioSaved.status===200&&studioSaved.body.revision===2&&studioSaved.body.draft.title==='Site enregistré');
+  const studioReload=await json(studioUrl+'?id='+studioId,{headers:auth});
+  check('studio HTTP reload returns persisted draft',studioReload.status===200&&studioReload.body.draft.title==='Site enregistré');
+  const studioConflict=await json(studioUrl,{method:'PUT',headers:auth,body:JSON.stringify({id:studioId,revision:1,draft:studioMade.body.draft})});
+  check('studio HTTP detects stale revision',studioConflict.status===409);
+  const studioAnonymous=await json(studioUrl+'?id='+studioId);
+  check('studio HTTP no anonymous document',studioAnonymous.status===401);
   console.log('upload body', JSON.stringify(debug.body));
 } finally {
   await stop(harness);

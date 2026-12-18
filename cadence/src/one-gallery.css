@@ -44,3 +44,5 @@
 @media(max-width:1020px){.one-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:740px){.one-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.one-gallery{gap:16px}.one-intent{font-size:13px;padding:7px 10px}.one-intent svg{width:16px}.one-detail{padding:0 14px 14px}.one-detail-preview{aspect-ratio:4/3}.one-card-meta{padding:9px}.one-card-status{padding:0 9px 9px}.one-card-meta svg{display:none}.one-filter{gap:8px}.one-universe{flex:1}}
 @media(max-width:360px){.one-grid{grid-template-columns:minmax(0,1fr)}}
+
+.one-detail-preview p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}

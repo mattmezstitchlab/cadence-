@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
@@ -18,7 +19,7 @@ export function Authenticated({ children }: { children: ReactNode }) {
   const accountPage = new URLSearchParams(window.location.search).has('compte');
   const home = hash === '#accueil' || hash === '#/accueil';
   useEffect(() => {
-    const sync = () => setHash(window.location.hash);
+    const sync = () => queueMicrotask(() => setHash(window.location.hash));
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, []);
@@ -79,7 +80,7 @@ export function Authenticated({ children }: { children: ReactNode }) {
     );
   if (!session || accountPage) return <Account session={session} />;
   if (home) return <Landing />;
-  return children;
+  return <Fragment key={session.user.id}>{children}</Fragment>;
 }
 
 function Account({ session }: { session: Session | null }) {

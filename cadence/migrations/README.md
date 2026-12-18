@@ -149,3 +149,7 @@ npm run dev:worker
 ```
 
 `.dev.vars` est ignoré par Git.
+
+## Studio des sites — proposition 0006
+
+`proposed/0006_studio_spaces.sql` ajoute uniquement une table de brouillons privés, sans modifier les événements, les identités ou le Worker public. RLS deny-all; seuls les appels organisateur côté serveur ont accès (JWT vérifié et propriétaire/révision filtrés dans chaque requête). À essayer sur une copie de préproduction avant toute activation. Non appliquée au projet réel. Sans table, l'interface indique que le stockage doit être activé; aucune sauvegarde fictive.

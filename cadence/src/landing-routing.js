@@ -1,5 +1,5 @@
 const GENERIC_EVENT = '1';
-const WORKSPACE_TABS = new Set(['modeles', 'bureau', 'agenda', 'planning', 'prestataires', 'invites', 'budget', 'taches', 'site', 'communication']);
+const WORKSPACE_TABS = new Set(['studio', 'modeles', 'bureau', 'agenda', 'planning', 'prestataires', 'invites', 'budget', 'taches', 'site', 'communication']);
 const PREVIEW_FEATURES = new Set([
   'planning',
   'prestataires',
@@ -25,7 +25,7 @@ export function isRootLanding(pathname, search, hash) {
   if (params.get('espace') === 'participant' || params.get('espace') === 'prestataire' || params.get('espace') === 'equipe') return false;
   if (params.has('musique') || params.has('dj')) return false;
   const route = hash.replace(/^#\/?/, '');
-  return !WORKSPACE_TABS.has(route);
+  return !WORKSPACE_TABS.has(route) && !/^studio\/[0-9a-f-]{36}$/i.test(route);
 }
 
 function eventIntent(value) {

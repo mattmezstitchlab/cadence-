@@ -38,12 +38,15 @@ import { PublicSite } from './SiteView';
 
 import type { TemplateSelection } from './OneGallery';
 const OneGallery = lazy(() => import('./OneGallery'));
+const StudioSite = lazy(() => import('./StudioSite'));
+const studioIdFromHash=()=> /^#\/?studio\/([0-9a-f-]{36})$/i.exec(location.hash)?.[1]||'';
 
 const publicFormatIds = publicFormats.map((format) => format.id);
 
 function currentTab(): Tab {
   if (linkKey) return 'planning';
   const key = location.hash.replace(/^#\/?/, '');
+  if(key==='studio'||studioIdFromHash())return 'studio';
   return key === 'modeles' || key === 'bureau' || key === 'agenda' || key === 'budget' || key === 'taches' || key === 'prestataires' || key === 'invites' || key === 'site' || key === 'communication'
     ? key
     : 'planning';
@@ -83,6 +86,10 @@ function Workspace() {
   const [formats, setFormats] = useState<Format[]>([]);
   const [activeId, setActiveId] = useState(getLocal('actif') || '');
   const [tab, setTab] = useState<Tab>(currentTab);
+  const [studioId,setStudioId]=useState(studioIdFromHash);
+  const studioDirty=useRef(false);
+  const lastHash=useRef(location.hash);
+  const onStudioDirty=useCallback((dirty:boolean)=>{studioDirty.current=dirty;},[]);
   const [modal, setModal] = useState<Modal | null>(null);
   const [templateSelection,setTemplateSelection] = useState<TemplateSelection>();
   const [initialFormatId, setInitialFormatId] = useState<string | undefined>(undefined);
@@ -141,7 +148,11 @@ function Workspace() {
     creationOpened.current = true;
   }, [creationIntent, formats]);
   useEffect(() => {
-    const change = () => setTab(currentTab());
+    const change = () => {
+      if(location.hash===lastHash.current)return;
+      if(studioDirty.current&&!window.confirm('Quitter le Studio sans enregistrer ?')){window.history.replaceState(window.history.state,'',location.pathname+location.search+lastHash.current);return;}
+      studioDirty.current=false;lastHash.current=location.hash;setTab(currentTab());setStudioId(studioIdFromHash());
+    };
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
   }, []);
@@ -162,18 +173,23 @@ function Workspace() {
     return () => window.clearInterval(interval);
   }, [readOnly, currentId, fetchEvents]);
   function navigate(to: Tab) {
-    if (tab !== to) {
-      location.hash = '/' + to;
-      setTab(to);
+    if (tab !== to || (to==='studio'&&studioId)) {
+      if(studioDirty.current&&!window.confirm('Quitter le Studio sans enregistrer ?'))return false;
+      studioDirty.current=false;location.hash = '/' + to;lastHash.current=location.hash;
+      setTab(to);setStudioId('');
     }
     setProviderFilter('');
-    setFocusId('');
+    setFocusId('');return true;
+  }
+  function openStudio(id:string){
+    if(readOnly||lock.current)return;
+    if(studioDirty.current&&!window.confirm('Quitter le Studio sans enregistrer ?'))return;
+    studioDirty.current=false;location.hash='/studio/'+id;lastHash.current=location.hash;setStudioId(id);setTab('studio');window.scrollTo(0,0);
   }
   function select(id: string, destination: Tab = 'site') {
-    if (lock.current) return;
+    if (lock.current||!navigate(destination)) return;
     setActiveId(id);
     setLocal('actif', id);
-    navigate(destination);
     setDay(0);
     setPast([]);
     setFuture([]);
@@ -327,7 +343,7 @@ function Workspace() {
       <div className="app-shell">
         <Header
           plans={plans}
-          active={plan}
+          active={tab==='studio'?undefined:plan}
           formats={formats}
           select={select}
           navigate={navigate}
@@ -337,7 +353,7 @@ function Workspace() {
           showCommunication={!readOnly}
         />
         <main className="page-limit workspace">
-          {tab === 'modeles' && !readOnly ? <Suspense fallback={<p role="status">Chargement des modèles…</p>}><OneGallery formats={formats} back={()=>navigate('bureau')} choose={chooseTemplate}/></Suspense> : tab === 'bureau' && !readOnly ? <Office plans={plans} navigate={navigate} visit={select} create={() => open({ kind: 'event', action: 'create' })} /> : plan && format ? (
+          {tab === 'modeles' && !readOnly ? <Suspense fallback={<p role="status">Chargement des modèles…</p>}><OneGallery formats={formats} back={()=>navigate('bureau')} choose={chooseTemplate} openStudio={openStudio}/></Suspense> : tab==='studio' && !readOnly ? <Suspense fallback={<p role="status">Chargement du Studio…</p>}><StudioSite key={studioId||'list'} id={studioId} open={openStudio} back={()=>navigate('bureau')} create={()=>navigate('modeles')} onDirty={onStudioDirty}/></Suspense> : tab === 'bureau' && !readOnly ? <Office plans={plans} navigate={navigate} visit={select} openStudio={openStudio} create={() => open({ kind: 'event', action: 'create' })} /> : plan && format ? (
             <>
               <Banner
                 plan={plan}

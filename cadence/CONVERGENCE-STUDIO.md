@@ -36,3 +36,13 @@ Le registre public d'AIME ONE est figé au commit `933bf8e03fb2a66ebe689c0e7d5b9
 - Les nouveaux comptes n'appellent plus l'initialisation automatique d'exemples. Aucun événement existant n'est supprimé.
 
 Cette étape ne déploie ni production ni migration SQL.
+
+## 15 — Studio des sites (tranche privée)
+
+Le catalogue 141 modèles est désormais raccordé à deux adaptations du même espace de travail : les 45 compositions événementielles conservent le Studio événementiel existant; les 96 autres (17 formats et 79 métiers) construisent un document de site privé. L'adaptation reprend les concepts réels de ONE, commit `933bf8e03fb2a66ebe689c0e7d5b978e64925593`, notamment `src/components/editor/editing.ts`, `src/components/editor/Canvas.tsx` et `src/components/Collections.tsx`. Le moteur complet ONE, ses dépendances et son stockage autonome ne sont pas importés.
+
+- Pages, sections, ordre, visibilité et collection de référence du catalogue préservés. Une collection est une source unique **dans le site**; plusieurs rubriques et pages peuvent la représenter en liste ou en mosaïque. Aucun exemple de client, tarif, contenu ou événement.
+- AI + ME : composition manuelle / identité et contenus. Pas d'agent IA actif. Aperçu privé et édition utilisent les mêmes données. Le nom, l'activité, la ville et la présentation ne sont repris que sur choix explicite. Ce sont des valeurs initiales éditables, pas une synchronisation permanente. Les couvertures restent des aperçus (droits AIME-Demo à confirmer).
+- Les moteurs spécialisés (carte, cadran, découverte, agenda, réservation, boutique, paiement, médias réels, publication, éditeur multi-univers complet et collections transversales) restent à intégrer; leurs rubriques peuvent représenter une collection générique. Il n'existe pas de fausse transaction ou de lien public.
+- `/api/studio` utilise le JWT et vérifie le propriétaire pour chaque lecture et écriture. Une révision optimiste empêche l'écrasement concurrent. Pas d'accès par invitation ou sur le Worker public. Migration proposée `migrations/proposed/0006_studio_spaces.sql`, non appliquée : activation du stockage uniquement après validation dans la préproduction isolée, sans toucher à la production ou aux événements.
+- Limites volontaires : 12 pages, 72 rubriques, 40 entrées par collection, 150 ko JSON UTF-8 par site. Pas de suppression du site ni de publication dans cette tranche. Les compositions sources existantes peuvent comporter jusqu'à 8 pages; elles sont préservées.

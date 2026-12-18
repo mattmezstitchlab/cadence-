@@ -1,0 +1,142 @@
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, Globe, LayoutGrid, List, Plus, Save, Sparkles, Trash2, UserRound } from 'lucide-react';
+import { collectionLabels, studioModel, type StudioDraft, type StudioRecord, type StudioSection, type StudioSpace } from '../server/studio-document.js';
+import { errText, request } from './model';
+import './studio-site.css';
+
+import StudioSpaces from './StudioSpaces';
+
+const uid=()=>crypto.randomUUID();
+function Preview({draft,modelId,page,preview,select}:{draft:StudioDraft;modelId:string;page:string;preview:boolean;select:(id:string)=>void}){
+ const model=studioModel(modelId);
+ const current=draft.pages.find(p=>p.id===page);
+ const blocks=draft.sections.filter(s=>s.page===page&&(preview?s.visible:true));
+ return <div className="studio-preview" style={{'--studio-accent':draft.accent} as CSSProperties}>
+  <header className="studio-preview-nav"><strong>{draft.title}</strong><span>{current?.name}</span></header>
+  {page===draft.pages[0]?.id&&<div className={'studio-hero'+(draft.cover&&model?' has-cover':'')} style={draft.cover&&model?{backgroundImage:'linear-gradient(0deg,#0009,#0002),url("'+model.cover+'")'}:undefined}><div><h1>{draft.title}</h1>{draft.subtitle&&<p>{draft.subtitle}</p>}{draft.intro&&<p>{draft.intro}</p>}</div></div>}
+  {blocks.map(s=>{
+   const records=(draft.collections[s.source]||[]).filter(r=>r.visible);
+   if(preview&&!s.body&&!records.length)return null;
+   return <section key={s.id} className={'studio-preview-block'+(!s.visible?' studio-hidden':'')}>
+    {!preview&&<button className="studio-edit-block" onClick={()=>select(s.id)}>{s.visible?'Modifier':'Masquée · Modifier'}</button>}
+    {s.heading&&<h2>{s.heading}</h2>}{s.body&&<p className="studio-pre">{s.body}</p>}
+    {!!s.source&&<div className={'studio-records '+s.layout}>{records.map(r=><article key={r.id}><h3>{r.title}</h3>{r.body&&<p className="studio-pre">{r.body}</p>}</article>)}{!preview&&!records.length&&<p className="studio-muted">Aucun contenu dans {collectionLabels[s.source]||s.source}.</p>}</div>}
+   </section>;
+  })}
+  <footer className="studio-preview-footer">{draft.title}</footer>
+ </div>;
+}
+
+function RecordList({draft,source,change}:{draft:StudioDraft;source:string;change:(rows:StudioRecord[])=>void}){
+ const rows=draft.collections[source]||[];
+ const patch=(id:string,v:Partial<StudioRecord>)=>change(rows.map(r=>r.id===id?{...r,...v}:r));
+ return <div className="studio-record-edit">
+  {rows.map(r=><div key={r.id} className="studio-fields studio-record-form">
+    <label>Titre<input value={r.title} maxLength={120} onChange={e=>patch(r.id,{title:e.target.value})}/></label>
+    <label>Description<textarea value={r.body} maxLength={1000} rows={3} onChange={e=>patch(r.id,{body:e.target.value})}/></label>
+    <div className="studio-actions"><button type="button" className="btn" onClick={()=>patch(r.id,{visible:!r.visible})}>{r.visible?<Eye size={16}/>:<EyeOff size={16}/>} {r.visible?'Visible':'Masqué'}</button><button type="button" className="btn" onClick={()=>change(rows.filter(x=>x.id!==r.id))} aria-label={'Retirer '+r.title}><Trash2 size={16}/></button></div>
+  </div>)}
+  <button type="button" className="btn" disabled={rows.length>=40} onClick={()=>change([...rows,{id:uid(),title:'Nouveau contenu',body:'',visible:true}])}><Plus size={16}/>Ajouter un contenu</button>
+ </div>;
+}
+
+function SiteEditor({space,back,onDirty}:{space:StudioSpace;back:()=>void;onDirty:(dirty:boolean)=>void}){
+ const [stored,setStored]=useState(space);
+ const [draft,setDraft]=useState(space.draft);
+ const [page,setPage]=useState(space.draft.pages[0].id);
+ const [selection,setSelection]=useState('');
+ const [panel,setPanel]=useState<'me'|'ai'>('me');
+ const [preview,setPreview]=useState(false);
+ const [collection,setCollection]=useState('services');
+ const [message,setMessage]=useState('');
+ const [saving,setSaving]=useState(false);
+ const lock=useRef(false);
+ const dirty=JSON.stringify(stored.draft)!==JSON.stringify(draft);
+ const model=studioModel(stored.template.id);
+ const activePage=draft.pages.find(p=>p.id===page)||draft.pages[0];
+ const blocks=draft.sections.filter(s=>s.page===activePage.id);
+ const block=blocks.find(s=>s.id===selection);
+ useEffect(()=>{onDirty(dirty||saving);return()=>onDirty(false);},[dirty,saving,onDirty]);
+ useEffect(()=>{if(!dirty&&!saving)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty,saving]);
+ const patch=(v:Partial<StudioDraft>)=>{setDraft(d=>({...d,...v}));setMessage('');};
+ const edit=(id:string,v:Partial<StudioSection>)=>{setDraft(d=>({...d,sections:d.sections.map(s=>s.id===id?{...s,...v}:s)}));setMessage('');};
+ const pageEdit=(v:Partial<{name:string;visible:boolean}>)=>patch({pages:draft.pages.map(p=>p.id===activePage.id?{...p,...v}:p)});
+ const choose=(id:string)=>{setSelection(id);setPanel('ai');};
+ function add(source=''){
+  if(draft.sections.length>=72)return;
+  const id=uid();
+  patch({sections:[...draft.sections,{id,page:activePage.id,kind:source?'collection':'text',source,heading:source?collectionLabels[source]:'Nouvelle rubrique',body:'',visible:true,layout:'list'}]});
+  choose(id);
+ }
+ function move(id:string,delta:number){
+  const pos=blocks.findIndex(s=>s.id===id),other=blocks[pos+delta];if(!other)return;
+  const a=draft.sections.findIndex(s=>s.id===id),b=draft.sections.findIndex(s=>s.id===other.id);
+  const items=[...draft.sections];[items[a],items[b]]=[items[b],items[a]];patch({sections:items});
+ }
+ async function save(){
+  if(lock.current||!dirty)return;lock.current=true;setSaving(true);setMessage('');
+  try{const saved=await request<StudioSpace>('studio','PUT',{id:stored.id,revision:stored.revision,draft});setStored(saved);setDraft(saved.draft);setMessage('Enregistré.');}catch(e){setMessage(errText(e));}finally{lock.current=false;setSaving(false);}
+ }
+ function showPreview(){
+  if(!preview&&!activePage.visible){setPage(draft.pages.find(p=>p.visible)!.id);setSelection('');}
+  setPreview(x=>!x);
+ }
+ const pageList=preview?draft.pages.filter(p=>p.visible):draft.pages;
+ return <section className="studio-site">
+  <div className="studio-top">
+   <button className="btn" onClick={back}><ArrowLeft size={17}/>Mes espaces</button>
+   <div><h1>Studio</h1><p>{model?.name} · Secret</p></div>
+   <div className="studio-actions"><button className="btn" onClick={showPreview}>{preview?<EyeOff size={17}/>:<Eye size={17}/>} {preview?'Modifier':'Aperçu'}</button><button className="btn primary" disabled={!dirty||saving} onClick={()=>void save()}><Save size={17}/>{saving?'Enregistrement…':'Enregistrer'}</button></div>
+  </div>
+  <div className="studio-status" role="status">{message|| (dirty?'Modifications non enregistrées':'Brouillon privé · Version '+stored.revision)}</div>
+  <div className={'studio-layout'+(preview?' is-preview':'')}>
+   {!preview&&<aside className="studio-panel studio-pages">
+    <h2>Pages</h2>
+    {draft.pages.map(p=><button key={p.id} className="btn" aria-pressed={p.id===activePage.id} onClick={()=>{setPage(p.id);setSelection('');}}>{p.visible?<Globe size={15}/>:<EyeOff size={15}/>} {p.name}</button>)}
+    <button className="btn" disabled={draft.pages.length>=12||saving} onClick={()=>{const id=uid();patch({pages:[...draft.pages,{id,name:'Nouvelle page',visible:true}]});setPage(id);setSelection('');setPanel('ai');}}><Plus size={15}/>Ajouter une page</button>
+    <h2>Rubriques</h2>
+    {blocks.map(b=><button key={b.id} className="btn" aria-pressed={b.id===selection} onClick={()=>choose(b.id)}>{b.visible?<List size={15}/>:<EyeOff size={15}/>} {b.heading||'Rubrique'}</button>)}
+    <button className="btn" disabled={draft.sections.length>=72||saving} onClick={()=>add()}><Plus size={16}/>Ajouter une rubrique</button>
+   </aside>}
+   <div className="studio-canvas">
+    {preview&&<nav className="studio-preview-tabs">{pageList.map(p=><button className="btn" aria-current={p.id===activePage.id?'page':undefined} key={p.id} onClick={()=>setPage(p.id)}>{p.name}</button>)}</nav>}
+    <Preview draft={draft} modelId={stored.template.id} page={activePage.id} preview={preview} select={choose}/>
+   </div>
+   {!preview&&<aside className="studio-panel studio-config">
+    <div className="studio-capsule" role="group" aria-label="AI + ME"><button type="button" aria-pressed={panel==='ai'} onClick={()=>setPanel('ai')}><Sparkles size={16}/>AI</button><button type="button" aria-pressed={panel==='me'} onClick={()=>setPanel('me')}><UserRound size={16}/>ME</button></div>
+    <fieldset disabled={saving} className="studio-fields">
+    {panel==='me'?<>
+     <h2>Mon espace</h2>
+     <label>Nom du site<input value={draft.title} maxLength={100} onChange={e=>patch({title:e.target.value})}/></label>
+     <label>Activité / ville<input value={draft.subtitle} maxLength={200} onChange={e=>patch({subtitle:e.target.value})}/></label>
+     <label>Présentation<textarea value={draft.intro} maxLength={3000} rows={4} onChange={e=>patch({intro:e.target.value})}/></label>
+     <label>Accent <input type="color" value={draft.accent} onChange={e=>patch({accent:e.target.value})}/></label>
+     <label className="studio-check"><input type="checkbox" checked={draft.cover} onChange={e=>patch({cover:e.target.checked})}/>Couverture du modèle (aperçu privé)</label>
+     <h2>Mes contenus</h2>
+     <label>Collection<select value={collection} onChange={e=>setCollection(e.target.value)}>{Object.entries(collectionLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+     <RecordList draft={draft} source={collection} change={rows=>patch({collections:{...draft.collections,[collection]:rows}})}/>
+     <p className="studio-muted">Les rubriques liées à une collection réutilisent les mêmes contenus dans cet espace.</p>
+    </>:<>
+     <h2>{block?'Rubrique':'Page'}</h2>
+     {block?<><label>Titre<input value={block.heading} maxLength={100} onChange={e=>edit(block.id,{heading:e.target.value})}/></label><label>Texte<textarea rows={4} maxLength={3000} value={block.body} onChange={e=>edit(block.id,{body:e.target.value})}/></label><label className="studio-check"><input type="checkbox" checked={block.visible} onChange={e=>edit(block.id,{visible:e.target.checked})}/>Visible dans l'aperçu</label>
+      {!!block.source&&<><label>Collection<select value={block.source} onChange={e=>edit(block.id,{source:e.target.value})}>{Object.entries(collectionLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><div className="studio-actions"><button className="btn" aria-pressed={block.layout==='list'} onClick={()=>edit(block.id,{layout:'list'})}><List size={16}/>Liste</button><button className="btn" aria-pressed={block.layout==='grid'} onClick={()=>edit(block.id,{layout:'grid'})}><LayoutGrid size={16}/>Mosaïque</button></div><button className="btn" onClick={()=>{setCollection(block.source);setPanel('me');}}>Modifier les contenus</button>{!['collection','text'].includes(block.kind)&&<p className="studio-muted">Représentation par collection. Le moteur interactif d’origine reste à raccorder.</p>}</>}
+      <div className="studio-actions"><button className="btn" onClick={()=>move(block.id,-1)} disabled={blocks[0]?.id===block.id} aria-label="Monter"><ArrowUp size={16}/></button><button className="btn" onClick={()=>move(block.id,1)} disabled={blocks.at(-1)?.id===block.id} aria-label="Descendre"><ArrowDown size={16}/></button><button className="btn" aria-label="Retirer la rubrique" onClick={()=>{patch({sections:draft.sections.filter(s=>s.id!==block.id)});setSelection('');}}><Trash2 size={16}/></button></div></>:<><label>Nom<input maxLength={90} value={activePage.name} onChange={e=>pageEdit({name:e.target.value})}/></label><label className="studio-check"><input type="checkbox" checked={activePage.visible} disabled={activePage.visible&&draft.pages.filter(p=>p.visible).length===1} onChange={e=>pageEdit({visible:e.target.checked})}/>Page visible</label></>}
+      <h2>Ajouter</h2><button className="btn" disabled={draft.sections.length>=72} onClick={()=>add()}><Plus size={16}/>Texte</button><label>Collection<select value={collection} onChange={e=>setCollection(e.target.value)}>{Object.entries(collectionLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><button className="btn" disabled={draft.sections.length>=72} onClick={()=>add(collection)}><Plus size={16}/>Rubrique de collection</button>
+      <details><summary>Fonctionnalités du modèle</summary>{model?.instruments.map(i=><p key={i.id} className="studio-muted">{i.id==='collections'?<><Check size={14}/> Collections</>:i.id+' · non activé ici'}</p>)}</details>
+    </>}
+    </fieldset>
+   </aside>}
+  </div>
+ </section>;
+}
+
+export default function StudioSite({id,open,back,create,onDirty}:{id:string;open:(id:string)=>void;back:()=>void;create:()=>void;onDirty:(dirty:boolean)=>void}){
+ const [space,setSpace]=useState<StudioSpace|null>(null);
+ const [problem,setProblem]=useState('');
+ const [attempt,setAttempt]=useState(0);
+ useEffect(()=>{if(!id)return;let live=true;request<StudioSpace>('studio?id='+encodeURIComponent(id)).then(v=>{if(live)setSpace(v);}).catch(e=>{if(live)setProblem(errText(e));});return()=>{live=false;};},[id,attempt]);
+ if(!id)return <section className="office-home"><div className="office-heading"><h1>Mes sites</h1><button className="btn" onClick={back}>Mes espaces</button></div><StudioSpaces open={open} create={create}/></section>;
+ if(problem)return <div className="panel studio-notice"><p role="alert">{problem}</p><button className="btn" onClick={()=>{setProblem('');setAttempt(n=>n+1);}}>Réessayer</button><button className="btn" onClick={back}>Mes espaces</button></div>;
+ if(!space)return <p role="status">Chargement du Studio…</p>;
+ return <SiteEditor space={space} back={back} onDirty={onDirty}/>;
+}

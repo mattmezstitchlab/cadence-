@@ -634,6 +634,7 @@ export function Header({
                   <>
                     <button className="menu-item" onClick={() => { navigate('bureau'); close(); }}><UserRound size={18}/>Ma carte et mes espaces</button>
                     <button className="menu-item" onClick={() => { navigate('modeles'); close(); }}><Globe size={18}/>Découvrir les modèles</button>
+                    <button className="menu-item" onClick={()=>{navigate('studio');close();}}><Globe size={18}/>Mes sites</button>
                     <div className="menu-label">Mes événements</div>
                     <div className="event-choices">
                       {plans.map((p) => (

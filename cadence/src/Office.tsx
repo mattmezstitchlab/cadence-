@@ -1,13 +1,14 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { Plan, Tab } from './model';
 import { displayDate } from './model';
 import { CalendarDays, UsersRound, Plus, ArrowUpRight, LayoutGrid, Globe } from 'lucide-react';
 import { IdentityCard } from './Identity';
 import { eventCapabilities } from './capabilities';
 import './office.css';
+const StudioSpaces=lazy(()=>import('./StudioSpaces'));
 
-export function Office({ plans, navigate, visit, create }: { plans: Plan[]; navigate: (tab: Tab) => void; visit: (id: string, tab: Tab) => void; create: () => void }) {
-  const [section, setSection] = useState<'relations' | 'activity'>('activity');
+export function Office({ plans, navigate, visit, create, openStudio }: { plans: Plan[]; navigate: (tab: Tab) => void; visit: (id: string, tab: Tab) => void; create: () => void; openStudio:(id:string)=>void }) {
+  const [section, setSection] = useState<'relations' | 'activity' | 'sites'>('activity');
   const [query, setQuery] = useState('');
   const match = (value: string) => value.toLowerCase().includes(query.trim().toLowerCase());
   return <section className="office-home">
@@ -16,12 +17,13 @@ export function Office({ plans, navigate, visit, create }: { plans: Plan[]; navi
     <div className="office-heading office-project-heading">
       <div className="office-actions" aria-label="Vues de mes espaces">
         <button className="btn" aria-pressed={section==='activity'} onClick={()=>setSection('activity')}><LayoutGrid size={18}/>Mes événements</button>
+        <button className="btn" aria-pressed={section==='sites'} onClick={()=>setSection('sites')}><Globe size={18}/>Mes sites</button>
         <button className="btn" aria-pressed={section==='relations'} onClick={()=>setSection('relations')}><UsersRound size={18}/>Mes relations</button>
         <button className="btn" onClick={()=>navigate('agenda')} disabled={!plans.length}><CalendarDays size={18}/>Mon agenda</button>
       </div>
       <label className="office-search">Rechercher <input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>
     </div>
-    {section==='activity' ? <div className="office-grid">
+    {section==='sites'?<Suspense fallback={<p role="status">Chargement des sites…</p>}><StudioSpaces open={openStudio} create={()=>navigate('modeles')} query={query}/></Suspense>:section==='activity' ? <div className="office-grid">
       {plans.filter(p=>match(p.title+' '+p.venue)).map(p=>
         <article className="panel office-space" key={p.id}>
           <div className="office-space-title"><div><h2>{p.title}</h2><p>{displayDate(p.date,'short')}{p.venue ? ' · '+p.venue : ''}</p></div>
