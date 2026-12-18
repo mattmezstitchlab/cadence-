@@ -8,7 +8,7 @@ export function providerCard(input: unknown) {
     const field = Object.hasOwn(fields, key) ? fields[key] : null;
     if (!field || typeof field !== 'object' || Array.isArray(field)) return '';
     const {value, visibility} = field as Record<string, unknown>;
-    if (visibility !== 'public' || typeof value !== 'string' || value.length > max || /[\x00-\x1f\x7f]/.test(value)) return '';
+    if (visibility !== 'public' || typeof value !== 'string' || value.length > max || Array.from(value).some(c => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127)) return '';
     return value.trim();
   }
   const name = read('name', 180);
