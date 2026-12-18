@@ -17,6 +17,7 @@ import {
 import DayDesk, { OfflineButton, OfflineLanding } from './DayDesk';
 import { Authenticated } from './Account';
 import { Landing, ShowcaseRoute } from './Landing';
+import { RoleBench } from './RoleBench';
 import { publicFormats } from './catalog';
 import { isPreviewFeature, isRootLanding, validEventIntent } from './landing-routing.js';
 import { cachedLaunch, deskBase, hasLocal } from './offline';
@@ -51,6 +52,7 @@ async function loadEvents() {
 export default function App() {
   const showcase = new URLSearchParams(window.location.search).get('vitrine');
   if (isPreviewFeature(showcase)) return <ShowcaseRoute feature={showcase} />;
+  if (new URLSearchParams(window.location.search).get('roles') === 'essai') return <RoleBench />;
   if (siteKey) return <PublicSite />;
   if (teamKey) return <DayDesk />;
   if (musicAccess) return <SharedMusic />;
