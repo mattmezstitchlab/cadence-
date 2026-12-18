@@ -8,7 +8,7 @@ import { browserAuth, claimLegacy } from './session';
 import { Logo } from './ui';
 import { Landing } from './Landing';
 import { publicFormats } from './catalog';
-import { accountHref, postAuthHref, validEventIntent } from './landing-routing.js';
+import { accountHref, postAuthHref, galleryModelId, validEventIntent } from './landing-routing.js';
 
 type Mode = 'connexion' | 'inscription' | 'recuperation';
 
@@ -187,7 +187,7 @@ function Account({ session }: { session: Session | null }) {
             Se déconnecter
           </button>
           <a className="accent" href={workspaceReturn}>
-            Retour à mes espaces
+            {destination&&galleryModelId("#"+destination)?"Reprendre mon modèle":"Retour à mes espaces"}
           </a>
         </>
       ) : (

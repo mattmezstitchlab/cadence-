@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Plan, Tab } from './model';
 import { Plus } from 'lucide-react';
 import { IdentityCard } from './Identity';
-import { filterSpaces, type SpaceEntry, type SpaceFilter } from './space-index';
+import { filterSpaces, websiteSpaces, type SpaceEntry, type SpaceFilter } from './space-index';
 import { SpaceCards, SpaceIndexStatus, type SpaceIndexState } from './StudioSpaces';
 import type { Intent } from './model-filter';
 import './office.css';
@@ -12,7 +12,7 @@ export function Office({plans,index,visit,openSpace,discover}:{plans:Plan[];inde
  const [section,setSection]=useState<SpaceFilter|'relations'>('all');
  const [query,setQuery]=useState('');
  const match=(value:string)=>value.toLocaleLowerCase('fr').includes(query.trim().toLocaleLowerCase('fr'));
- const visible=filterSpaces(index.spaces,section==='relations'?'all':section,query);
+ const visible=filterSpaces(section==='all'?websiteSpaces(index.spaces):index.spaces,section==='relations'?'all':section,query);
  const intent=section==='event'||section==='site'||section==='activity'||section==='shop'?section:'all';
  return <section className="office-home">
    <div className="office-heading"><h1>Mes espaces</h1></div>

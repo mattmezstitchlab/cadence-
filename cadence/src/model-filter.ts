@@ -23,3 +23,10 @@ export function modelSearch(models:OneModel[],intent:Intent,universe:string,quer
       return {m,index,haystack,score};
     }).filter(x=>tokens.every(t=>x.haystack.includes(t))).sort((a,b)=>b.score-a.score||a.index-b.index).map(x=>x.m);
 }
+
+const nonSiteShowcases=new Set(['modele-cadence-mariage','modele-cadence-evenements','modele-aime-union','format-document','format-support']);
+const firstSites=['format-site','format-professionnel','format-mariage','format-portefeuille','format-evenement','format-artiste','format-boutique','format-association','format-tourisme','format-mini-site','format-entreprise','format-personnel'];
+export function websiteCatalogue(models:OneModel[]){
+ const priority=(id:string)=>{const index=firstSites.indexOf(id);return index<0?firstSites.length:index;};
+ return models.filter(m=>!nonSiteShowcases.has(m.id)).sort((a,b)=>priority(a.id)-priority(b.id));
+}

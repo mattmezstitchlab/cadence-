@@ -1,9 +1,11 @@
 const GENERIC_EVENT = '1';
 const CREATION_INTENTS = new Set(['event','site','activity','shop']);
 export function galleryRoute(intent='all') { return CREATION_INTENTS.has(intent)?'modeles/'+intent:'modeles'; }
+export function galleryModelId(hash) { return /^#\/?modeles\/m\/([a-z0-9][a-z0-9_-]{0,89})$/.exec(hash)?.[1]||null; }
+export function modelHref(connected,id){const route='modeles/m/'+id;if(!galleryModelId('#'+route))return galleryHref(connected);return connected?'/#'+route:accountHref(undefined,route)+'&intent=inscription';}
 export function galleryIntent(hash) {
  const route=hash.replace(/^#\/?/,'');
- if(route==='modeles')return 'all';
+ if(route==='modeles'||galleryModelId(hash))return 'all';
  const match=/^modeles\/([a-z]+)$/.exec(route);
  return match&&CREATION_INTENTS.has(match[1])?match[1]:null;
 }

@@ -59,6 +59,7 @@ export type EditorProps = Controls & {
   reusableProviders?: { name: string; role: string; email: string; phone: string; website: string }[];
   initialFormatId?: string;
   templateSelection?: TemplateSelection;
+  siteLinked?:boolean;
   close: () => void;
   create: (p: Plan) => Promise<boolean>;
   remove: () => Promise<boolean>;
@@ -552,7 +553,7 @@ function TrackForm(props: EditorProps & { item: Track }) {
   );
 }
 function EventForm(props: EditorProps & { action: 'create' | 'duplicate' | 'edit' }) {
-  const { close, create, commit, plan, action, error, formats, initialFormatId,templateSelection } = props;
+  const { close, create, commit, plan, action, error, formats, initialFormatId,templateSelection,siteLinked } = props;
   const fresh = action === 'create';
   const editing = action === 'edit';
   const suggestedFormat = formats.find((format) => format.id === initialFormatId);
@@ -563,8 +564,8 @@ function EventForm(props: EditorProps & { action: 'create' | 'duplicate' | 'edit
   const [venue, setVenue] = useState(fresh ? '' : plan.venue);
   const [guests, setGuests] = useState(fresh ? '' : String(plan.guests));
   const [budget, setBudget] = useState(fresh ? '' : String(plan.budget));
-  const [prefill, setPrefill] = useState(!templateSelection);
-  const heading = editing ? 'Modifier l’événement' : fresh ? 'Nouvel événement' : 'Dupliquer l’événement';
+  const [prefill, setPrefill] = useState(!templateSelection&&!siteLinked);
+  const heading = editing ? 'Modifier l’événement' : fresh ? templateSelection?'Créer mon site':'Nouvel événement' : 'Dupliquer l’événement';
   async function submit(e: FormEvent) {
     prevent(e);
     const base = fresh

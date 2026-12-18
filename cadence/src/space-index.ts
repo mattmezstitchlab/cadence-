@@ -12,7 +12,7 @@ export type SpaceEntry = {
   description:string; cover:string; date?:string; venue?:string;
   linkedEvent?:{id:string;title:string}; linkedUnavailable?:boolean;
 };
-export const spaceLabels:Record<SpaceKind,string>={event:'Événement',site:'Site',activity:'Activité',shop:'Boutique'};
+export const spaceLabels:Record<SpaceKind,string>={event:'Site événementiel',site:'Site',activity:'Site d’activité',shop:'Boutique vitrine'};
 const normalize=(value:string)=>value.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLocaleLowerCase('fr').trim();
 
 /** One read-only index over existing owned records. Never copies or creates records. */
@@ -32,4 +32,11 @@ export function assembleSpaces(plans:Plan[],formats:Pick<Format,'id'|'name'|'cov
 export function filterSpaces(spaces:SpaceEntry[],filter:SpaceFilter,query=''){
  const terms=normalize(query).split(/\s+/).filter(Boolean);
  return spaces.filter(s=>(filter==='all'||(filter==='sites'?s.engine==='studio':s.kind===filter))&&terms.every(term=>normalize([s.title,s.description,s.venue||'',spaceLabels[s.kind],s.linkedEvent?.title||''].join(' ')).includes(term)));
+}
+
+// Present linked CADENCE records through their website. Records stay in the event
+// engine and explicit event searches still work.
+export function websiteSpaces(spaces:SpaceEntry[]){
+ const attached=new Set(spaces.flatMap(s=>s.linkedEvent?[s.linkedEvent.id]:[]));
+ return spaces.filter(s=>s.engine!=='event'||!attached.has(s.id));
 }

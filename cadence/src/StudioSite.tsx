@@ -4,8 +4,7 @@ import { collectionLabels, studioModel, type StudioDraft, type StudioRecord, typ
 import { errText, request, type Plan, type Tab } from './model';
 import { collectionView, linkedIds, type ContentRecord } from '../server/shared-content.js';
 import { SharedPicker } from './ContentLibrary';
-import { eventCapabilities } from './capabilities';
-import { OneDock, type DockZone } from './OneDock';
+import { EventTools, OneDock, type DockZone } from './OneDock';
 import './studio-site.css';
 
 import StudioSpaces, { type SpaceIndexState } from './StudioSpaces';
@@ -47,7 +46,7 @@ function RecordList({draft,source,change}:{draft:StudioDraft;source:string;chang
  </div>;
 }
 
-function SiteEditor({space,onDirty,plans,visit}:{space:StudioSpace;onDirty:(dirty:boolean)=>void;plans:Plan[];visit:(id:string,tab:Tab)=>void}){
+function SiteEditor({space,onDirty,plans,visit,createEvent}:{createEvent:(done:(id:string)=>Promise<boolean>)=>void;space:StudioSpace;onDirty:(dirty:boolean)=>void;plans:Plan[];visit:(id:string,tab:Tab)=>void}){
  const [stored,setStored]=useState(space);
  const [draft,setDraft]=useState(space.draft);
  const [sharedRecords,setSharedRecords]=useState<ContentRecord[]>(space.sharedRecords||[]);
@@ -56,6 +55,9 @@ function SiteEditor({space,onDirty,plans,visit}:{space:StudioSpace;onDirty:(dirt
  const [selection,setSelection]=useState('');
  const [panel,setPanel]=useState<DockZone|null>(null);
  const [contentOpen,setContentOpen]=useState(false);
+ const [toolMode,setToolMode]=useState<'cadence'|'edit'>('cadence');
+ const [eventChoice,setEventChoice]=useState(space.draft.linkedEventId||'');
+ const [cadenceMessage,setCadenceMessage]=useState('');
  const [preview,setPreview]=useState(false);
  const [collection,setCollection]=useState('services');
  const [message,setMessage]=useState('');
@@ -75,7 +77,7 @@ function SiteEditor({space,onDirty,plans,visit}:{space:StudioSpace;onDirty:(dirt
  const patch=(v:Partial<StudioDraft>)=>{setDraft(d=>({...d,...v}));setMessage('');};
  const edit=(id:string,v:Partial<StudioSection>)=>{setDraft(d=>({...d,sections:d.sections.map(s=>s.id===id?{...s,...v}:s)}));setMessage('');};
  const pageEdit=(v:Partial<{name:string;visible:boolean}>)=>patch({pages:draft.pages.map(p=>p.id===activePage.id?{...p,...v}:p)});
- const choose=(id:string)=>{setSelection(id);setPanel('ai');};
+ const choose=(id:string)=>{setSelection(id);setToolMode('edit');setPanel('ai');};
  function add(source=''){
   if(draft.sections.length>=72)return;
   const id=uid();
@@ -91,6 +93,16 @@ function SiteEditor({space,onDirty,plans,visit}:{space:StudioSpace;onDirty:(dirt
   if(lock.current||!dirty)return;lock.current=true;setSaving(true);setMessage('');
   try{const saved=await request<StudioSpace>('studio','PUT',{id:stored.id,revision:stored.revision,draft});setStored(saved);setDraft(saved.draft);mergeRecords(saved.sharedRecords||[]);setMessage('Enregistré.');}catch(e){setMessage(errText(e));}finally{lock.current=false;setSaving(false);}
  }
+ async function saveEventLink(id:string){
+  if(lock.current)return false;
+  lock.current=true;setSaving(true);setCadenceMessage('');
+  try{
+   const saved=await request<StudioSpace>('studio','PUT',{id:stored.id,revision:stored.revision,draft:{...draft,linkedEventId:id}});
+   setStored(saved);setDraft(saved.draft);setEventChoice(id);mergeRecords(saved.sharedRecords||[]);setCadenceMessage(id?'CADENCE est associé à ce site.':'Événement dissocié du site. Il reste dans vos projets.');return true;
+  }catch(e){setCadenceMessage('Association non enregistrée : '+errText(e));return false;}
+  finally{lock.current=false;setSaving(false);}
+ }
+ function openCadence(){setToolMode('cadence');setPanel('ai');}
  async function prepareIdentity(){
   setIdentityLoading(true);setIdentityNotice('');
   try{const {card}=await readAccountIdentity();setIdentityCandidate(card);if(!card)setIdentityNotice('Créez votre carte dans Mes espaces.');}
@@ -120,8 +132,18 @@ function SiteEditor({space,onDirty,plans,visit}:{space:StudioSpace;onDirty:(dirt
     <Preview draft={draft} modelId={stored.template.id} page={activePage.id} preview={preview} select={choose} selectHero={()=>setPanel('me')} sharedRecords={sharedRecords}/>
    </div>
   </div>
-   {!preview&&<OneDock zone={panel} onSelect={setPanel} titles={{ai:'Modifier',plus:'Ajouter',me:'Mon espace'}}>
-    {panel==='plus'?<div className="studio-fields"><button className="btn" disabled={draft.pages.length>=12||saving} onClick={()=>{const id=uid();patch({pages:[...draft.pages,{id,name:'Nouvelle page',visible:true}]});setPage(id);setSelection('');setPanel('ai');}}><Plus size={15}/>Ajouter une page</button><button className="btn" disabled={draft.sections.length>=72||saving} onClick={()=>add()}><Plus size={16}/>Texte</button><label>Collection<select value={collection} onChange={e=>setCollection(e.target.value)}>{Object.entries(collectionLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><button className="btn" disabled={draft.sections.length>=72||saving} onClick={()=>add(collection)}><Plus size={16}/>Rubrique de collection</button></div>:
+   {!preview&&<OneDock zone={panel} onSelect={zone=>{if(zone==='ai')setToolMode('cadence');setPanel(zone);}} titles={{ai:toolMode==='cadence'?'CADENCE':'Modifier',plus:'Ajouter',me:'Mon espace'}}>
+    {panel==='ai'&&toolMode==='cadence'?<div className="studio-fields cadence-in-site">
+      <button className="btn" onClick={()=>setToolMode('edit')}>Modifier le site</button>
+      {linkedEvent?<><p className="cadence-context">{linkedEvent.title}</p><EventTools navigate={tab=>visit(linkedEvent.id,tab)}/></>:<><p>Organiser un événement depuis ce site.</p><button className="btn primary" disabled={saving||dirty} onClick={()=>createEvent(saveEventLink)}>Nouvel événement</button></>}
+      {dirty&&<p className="studio-muted">Enregistrez le site avant de créer ou d’associer un événement.</p>}
+      <details className="studio-fields"><summary>{linkedEvent?'Modifier l’association':'Associer un événement existant'}</summary>
+        <label>Événement<select value={eventChoice} onChange={e=>setEventChoice(e.target.value)}><option value="">Aucun événement</option>{eventChoice&&!plans.some(p=>p.id===eventChoice)&&<option value={eventChoice}>Événement indisponible</option>}{plans.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
+        <button className="btn" disabled={saving||dirty||eventChoice===(stored.draft.linkedEventId||'')||(!!eventChoice&&!plans.some(p=>p.id===eventChoice))} onClick={()=>void saveEventLink(eventChoice)}>{eventChoice?'Associer au site':'Dissocier du site'}</button>
+      </details>
+      {cadenceMessage&&<p role="status">{cadenceMessage}</p>}
+      <button className="btn" onClick={()=>{setContentOpen(true);setPanel('me');}}>Mes contenus</button>
+    </div>:panel==='plus'?<div className="studio-fields"><button className="btn" disabled={draft.pages.length>=12||saving} onClick={()=>{const id=uid();patch({pages:[...draft.pages,{id,name:'Nouvelle page',visible:true}]});setPage(id);setSelection('');setToolMode('edit');setPanel('ai');}}><Plus size={15}/>Ajouter une page</button><button className="btn" disabled={draft.sections.length>=72||saving} onClick={()=>add()}><Plus size={16}/>Texte</button><label>Collection<select value={collection} onChange={e=>setCollection(e.target.value)}>{Object.entries(collectionLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><button className="btn" disabled={draft.sections.length>=72||saving} onClick={()=>add(collection)}><Plus size={16}/>Rubrique de collection</button></div>:
     <fieldset disabled={saving} className="studio-fields">
     {panel==='me'?<>
      <button type="button" className="btn" disabled={identityLoading||saving} onClick={()=>void prepareIdentity()}>{identityLoading?'Ouverture de la carte…':'Reprendre ma carte universelle'}</button>
@@ -132,11 +154,8 @@ function SiteEditor({space,onDirty,plans,visit}:{space:StudioSpace;onDirty:(dirt
      <label>Présentation<textarea value={draft.intro} maxLength={3000} rows={4} onChange={e=>patch({intro:e.target.value})}/></label>
      <label>Accent <input type="color" value={draft.accent} onChange={e=>patch({accent:e.target.value})}/></label>
      <label className="studio-check"><input type="checkbox" checked={draft.cover} onChange={e=>patch({cover:e.target.checked})}/>Couverture du modèle (aperçu privé)</label>
-     <details className="studio-fields"><summary>Événement lié</summary>
-     <label>Événement lié<select value={draft.linkedEventId||''} onChange={e=>patch({linkedEventId:e.target.value})}><option value="">Aucun événement</option>{draft.linkedEventId&&!linkedEvent&&<option value={draft.linkedEventId}>Événement indisponible</option>}{plans.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
-     {linkedEvent&&<div className="studio-linked-modules">{eventCapabilities.map(cap=><button key={cap.id} type="button" className="btn" onClick={()=>visit(linkedEvent.id,cap.tab)}>{cap.label==='Studio'?'Mini-site événement':cap.label}</button>)}</div>}
-     <p className="studio-muted">Ouvrez les outils existants de cet événement, sans recopier ses invités, son agenda ni son budget dans le site.</p>
-     </details><details className="studio-fields" open={contentOpen} onToggle={e=>setContentOpen(e.currentTarget.open)}><summary>Mes contenus</summary>
+     <button type="button" className="btn" onClick={openCadence}>Outils CADENCE</button>
+     <details className="studio-fields" open={contentOpen} onToggle={e=>setContentOpen(e.currentTarget.open)}><summary>Mes contenus</summary>
      <label>Collection<select value={collection} onChange={e=>setCollection(e.target.value)}>{Object.entries(collectionLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
      <RecordList draft={draft} source={collection} change={rows=>patch({collections:{...draft.collections,[collection]:rows}})}/>
      <p className="studio-muted">Les contenus ci-dessus appartiennent uniquement à ce site.</p>
@@ -154,7 +173,7 @@ function SiteEditor({space,onDirty,plans,visit}:{space:StudioSpace;onDirty:(dirt
  </section>;
 }
 
-export default function StudioSite({id,index,openSpace,back,create,onDirty,plans,visit}:{id:string;index:SpaceIndexState;openSpace:(space:SpaceEntry)=>void;back:()=>void;create:()=>void;onDirty:(dirty:boolean)=>void;plans:Plan[];visit:(id:string,tab:Tab)=>void}){
+export default function StudioSite({id,index,openSpace,back,create,onDirty,plans,visit,createEvent}:{createEvent:(done:(id:string)=>Promise<boolean>)=>void;id:string;index:SpaceIndexState;openSpace:(space:SpaceEntry)=>void;back:()=>void;create:()=>void;onDirty:(dirty:boolean)=>void;plans:Plan[];visit:(id:string,tab:Tab)=>void}){
  const [space,setSpace]=useState<StudioSpace|null>(null);
  const [problem,setProblem]=useState('');
  const [attempt,setAttempt]=useState(0);
@@ -162,5 +181,5 @@ export default function StudioSite({id,index,openSpace,back,create,onDirty,plans
  if(!id)return <section className="office-home"><div className="office-heading"><h1>Mes sites</h1><button className="btn" onClick={back}>Mes espaces</button></div><StudioSpaces index={index} open={openSpace} create={create} visit={visit}/></section>;
  if(problem)return <div className="panel studio-notice"><p role="alert">{problem}</p><button className="btn" onClick={()=>{setProblem('');setAttempt(n=>n+1);}}>Réessayer</button><button className="btn" onClick={back}>Mes espaces</button></div>;
  if(!space)return <p role="status">Chargement du Studio…</p>;
- return <SiteEditor space={space} onDirty={onDirty} plans={plans} visit={visit}/>;
+ return <SiteEditor space={space} onDirty={onDirty} plans={plans} visit={visit} createEvent={createEvent}/>;
 }

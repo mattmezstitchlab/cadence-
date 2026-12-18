@@ -211,3 +211,26 @@
  .one-more-filters{flex-basis:auto}
  .one-gallery .one-search{min-width:0}
 }
+
+/* Website-first discovery. The tools live inside the chosen site. */
+.landing.website-landing{background:#fff;color:#111;min-height:100svh}
+.landing.simple-landing.website-landing .landing-header{position:relative;background:#fff;color:#111;border-bottom:1px solid #e4e4e4}
+.landing.website-landing .landing-account{background:#111;color:#fff}
+.website-gallery{padding-top:8px;padding-bottom:112px}
+.website-gallery .one-gallery{margin-top:24px;gap:24px}
+.website-gallery .one-gallery-heading h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.05em;font-weight:510}
+.website-gallery .one-gallery-heading p{font-size:clamp(15px,2vw,18px)}
+.website-gallery .one-model-card{background:transparent;border:0;box-shadow:none;border-radius:0;overflow:visible}
+.website-gallery .one-card-visual{aspect-ratio:16/9;border-radius:8px}
+.website-gallery .one-card-identity{inset:0;align-content:center;justify-items:center;text-align:center;padding:16px;background:#0004}
+.website-gallery .one-card-identity strong{font:500 clamp(20px,3vw,32px)/1.08 var(--display);letter-spacing:-.035em;text-shadow:0 1px 5px #0005}
+.website-gallery .one-card-meta{padding:10px 0 2px}
+.website-gallery .one-card-meta strong{font-weight:520;font-size:16px}
+.website-gallery .one-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.website-gallery .public-model-use{justify-self:start}
+.included-tools-note{grid-column:1/-1;font-size:14px;line-height:1.5}
+.return-to-site{margin-bottom:10px}
+.cadence-in-site .cadence-context{font-weight:550;margin-top:8px}
+.cadence-in-site>p{font-size:14px}
+@media(max-width:900px){.website-gallery .one-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+@media(max-width:650px){.website-gallery{width:calc(100% - 32px);padding-top:0}.website-gallery .one-gallery{gap:16px;margin-top:20px}.website-gallery .one-card-identity strong{font-size:19px}.website-gallery .one-card-meta strong{font-size:15px}.website-gallery .one-filter{gap:8px}}

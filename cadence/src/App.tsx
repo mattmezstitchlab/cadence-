@@ -1,5 +1,5 @@
 import { WorkspaceDock } from './OneDock';
-import { assembleSpaces, type SpaceEntry } from './space-index';
+import { assembleSpaces, websiteSpaces, type SpaceEntry } from './space-index';
 import { useStudioIndex } from './useStudioIndex';
 import type { Intent } from './model-filter';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
@@ -25,7 +25,7 @@ import { RoleBench } from './RoleBench';
 import { Spaces } from './Spaces';
 import { SupportRequest } from './SupportRequest';
 import { publicFormats } from './catalog';
-import { isPreviewFeature, isRootLanding, validEventIntent, galleryIntent, galleryRoute } from './landing-routing.js';
+import { isPreviewFeature, isRootLanding, validEventIntent, galleryIntent, galleryRoute, galleryModelId } from './landing-routing.js';
 import { cachedLaunch, deskBase, hasLocal } from './offline';
 import './management.css';
 import { MusicProvider, SharedMusic } from './Playlist';
@@ -93,6 +93,9 @@ function Workspace() {
   const [activeId, setActiveId] = useState(getLocal('actif') || '');
   const [tab, setTab] = useState<Tab>(currentTab);
   const [studioId,setStudioId]=useState(studioIdFromHash);
+  const [selectedModel,setSelectedModel]=useState(()=>galleryModelId(location.hash));
+  const [siteOrigin,setSiteOrigin]=useState<{siteId:string;eventId:string}|null>(null);
+  const linkedCreation=useRef<((id:string)=>Promise<boolean>)|null>(null);
   const [creationKind,setCreationKind]=useState<Intent>(()=>galleryIntent(location.hash)||'all');
   const studioDirty=useRef(false);
   const lastHash=useRef(location.hash);
@@ -162,7 +165,7 @@ function Workspace() {
     const change = () => {
       if(location.hash===lastHash.current)return;
       if(studioDirty.current&&!window.confirm('Quitter le Studio sans enregistrer ?')){window.history.replaceState(window.history.state,'',location.pathname+location.search+lastHash.current);return;}
-      studioDirty.current=false;lastHash.current=location.hash;setTab(currentTab());setStudioId(studioIdFromHash());setCreationKind(galleryIntent(location.hash)||'all');
+      studioDirty.current=false;lastHash.current=location.hash;setTab(currentTab());setStudioId(studioIdFromHash());setCreationKind(galleryIntent(location.hash)||'all');setSelectedModel(galleryModelId(location.hash));setSiteOrigin(null);
     };
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
@@ -184,10 +187,11 @@ function Workspace() {
     return () => window.clearInterval(interval);
   }, [readOnly, currentId, fetchEvents]);
   function navigate(to: Tab, intent:Intent='all') {
-    if (tab !== to || (to==='studio'&&studioId) || (to==='modeles'&&creationKind!==intent)) {
+    if (tab !== to || (to==='studio'&&studioId) || (to==='modeles'&&(creationKind!==intent||selectedModel))) {
       if(studioDirty.current&&!window.confirm('Quitter le Studio sans enregistrer ?'))return false;
       studioDirty.current=false;location.hash = '/' + (to==='modeles'?galleryRoute(intent):to);lastHash.current=location.hash;
-      setTab(to);setStudioId('');setCreationKind(intent);
+      setTab(to);setStudioId('');setCreationKind(intent);setSelectedModel(null);
+      if(['bureau','modeles','studio','contenus'].includes(to))setSiteOrigin(null);
     }
     setProviderFilter('');
     setFocusId('');return true;
@@ -195,18 +199,21 @@ function Workspace() {
   function openStudio(id:string){
     if(readOnly||lock.current)return;
     if(studioDirty.current&&!window.confirm('Quitter le Studio sans enregistrer ?'))return;
-    studioDirty.current=false;location.hash='/studio/'+id;lastHash.current=location.hash;setStudioId(id);setTab('studio');setCreationKind('all');window.scrollTo(0,0);
+    studioDirty.current=false;location.hash='/studio/'+id;lastHash.current=location.hash;setStudioId(id);setTab('studio');setCreationKind('all');setSelectedModel(null);setSiteOrigin(null);window.scrollTo(0,0);
   }
   function select(id: string, destination: Tab = 'site') {
-    if (lock.current||!navigate(destination)) return;
+    if (lock.current||!navigate(destination)) return false;
+    if(siteOrigin&&siteOrigin.eventId!==id)setSiteOrigin(null);
     setActiveId(id);
     setLocal('actif', id);
     setDay(0);
     setPast([]);
     setFuture([]);
     setMutationError('');
-    window.scrollTo(0, 0);
+    window.scrollTo(0, 0);return true;
   }
+  function visitFromSite(id:string,destination:Tab){const from=studioId;if(select(id,destination)&&from)setSiteOrigin({siteId:from,eventId:id});}
+  function createForSite(done:(id:string)=>Promise<boolean>){if(readOnly||lock.current||modal)return;linkedCreation.current=done;setInitialFormatId(undefined);setTemplateSelection(undefined);setMutationError('');setModal({kind:'event',action:'create'});}
   function openSpace(space:SpaceEntry){
     if(readOnly)return;
     if(space.engine==='studio')openStudio(space.id);
@@ -238,7 +245,7 @@ function Workspace() {
   function close() {
     if (!lock.current) {
       setMutationError('');
-      setModal(null);
+      setModal(null);linkedCreation.current=null;
       clearCreationRequest();
     }
   }
@@ -310,8 +317,9 @@ function Workspace() {
   async function create(event: Plan) {
     const result = await mutate('POST', { event });
     if (result) {
-      select(result.id, 'site');
-      setToast('Événement créé. Personnalisez votre site.');
+      const attach=linkedCreation.current;
+      if(attach){linkedCreation.current=null;lock.current=true;setSaving(true);let linked=false;try{linked=await attach(result.id);}catch{/* event already exists; user can associate it from the Studio */}finally{lock.current=false;setSaving(false);}setToast(linked?'Événement associé à votre site.':'Événement créé. Association à terminer depuis le site.');}
+      else{select(result.id, 'site');setToast('Événement créé. Personnalisez votre site.');}
     }
     return !!result;
   }
@@ -361,7 +369,7 @@ function Workspace() {
         <Header
           plans={plans}
           active={eventContext}
-          spaces={spaces}
+          spaces={websiteSpaces(spaces)}
           activeSpaceKey={studioId?'studio:'+studioId:eventContext?'event:'+eventContext.id:undefined}
           openSpace={openSpace}
           formats={formats}
@@ -373,7 +381,8 @@ function Workspace() {
           showCommunication={!readOnly}
         />
         <main className="page-limit workspace">
-          {tab === 'modeles' && !readOnly ? <Suspense fallback={<p role="status">Chargement des modèles…</p>}><OneGallery key={creationKind} initialIntent={creationKind} formats={formats} choose={chooseTemplate} openStudio={openStudio} createBlank={()=>open({kind:'event',action:'create'})}/></Suspense> : tab==='studio' && !readOnly ? <Suspense fallback={<p role="status">Chargement du Studio…</p>}><StudioSite key={studioId||'list'} id={studioId} index={spaceIndex} openSpace={openSpace} back={()=>navigate('bureau')} create={()=>discover('site')} onDirty={onStudioDirty} plans={plans} visit={select}/></Suspense> : tab==='contenus' && !readOnly ? <Suspense fallback={<p role="status">Chargement des contenus…</p>}><ContentLibrary back={()=>navigate('bureau')} onDirty={onStudioDirty}/></Suspense> : tab === 'bureau' && !readOnly ? <Office plans={plans} index={spaceIndex} visit={select} openSpace={openSpace} discover={discover}/> : plan && format ? (
+          {siteOrigin&&eventContext?.id===siteOrigin.eventId&&<button type="button" className="btn subtle return-to-site" onClick={()=>openStudio(siteOrigin.siteId)}>← Retour à mon site</button>}
+          {tab === 'modeles' && !readOnly ? <Suspense fallback={<p role="status">Chargement des modèles…</p>}><OneGallery key={creationKind+':'+(selectedModel||'')} initialModel={selectedModel} initialIntent={creationKind} formats={formats} choose={chooseTemplate} openStudio={openStudio}/></Suspense> : tab==='studio' && !readOnly ? <Suspense fallback={<p role="status">Chargement du Studio…</p>}><StudioSite key={studioId||'list'} id={studioId} index={spaceIndex} openSpace={openSpace} back={()=>navigate('bureau')} create={()=>discover('site')} onDirty={onStudioDirty} plans={plans} visit={visitFromSite} createEvent={createForSite}/></Suspense> : tab==='contenus' && !readOnly ? <Suspense fallback={<p role="status">Chargement des contenus…</p>}><ContentLibrary back={()=>navigate('bureau')} onDirty={onStudioDirty}/></Suspense> : tab === 'bureau' && !readOnly ? <Office plans={plans} index={spaceIndex} visit={select} openSpace={openSpace} discover={discover}/> : plan && format ? (
             <>
               <Banner
                 plan={plan}
@@ -431,7 +440,7 @@ function Workspace() {
             </section>
           )}
         </main>
-        {!readOnly&&!(tab==='studio'&&studioId)&&!(tab==='site'&&plan)&&!modal&&<WorkspaceDock key={tab} tab={tab} navigate={navigate} hasEvent={!!eventContext} hasEvents={plans.length>0} discover={discover}/>}
+        {!readOnly&&!(tab==='studio'&&studioId)&&!(tab==='site'&&plan)&&!modal&&<WorkspaceDock key={tab} tab={tab} navigate={navigate} hasEvent={!!eventContext} hasEvents={plans.length>0} discover={discover} createBlank={()=>open({kind:'event',action:'create'})}/>}
         {modal && (plan || modal.kind === 'help' || (modal.kind === 'event' && modal.action === 'create')) && (
           <Editors
             {...control}
@@ -439,6 +448,7 @@ function Workspace() {
             reusableProviders={readOnly ? [] : plans.filter(p => p.id !== plan?.id).flatMap(p => p.providers).filter(p => p.name.trim()).map(p => ({ name: p.name, role: p.role || '', email: p.email || '', phone: p.phone || '', website: p.website || '' }))}
             initialFormatId={initialFormatId}
             templateSelection={templateSelection}
+            siteLinked={tab==='studio'&&!!studioId}
             modal={modal}
             close={close}
             create={create}

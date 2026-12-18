@@ -9,3 +9,6 @@ export function validEventIntent(value: string | null | undefined, formatIds: re
 export function galleryRoute(intent?:import('./model-filter').Intent):string;
 export function galleryIntent(hash:string):import('./model-filter').Intent|null;
 export function galleryHref(connected:boolean,intent?:import('./model-filter').Intent):string;
+
+export function galleryModelId(hash:string):string|null;
+export function modelHref(connected:boolean,id:string):string;

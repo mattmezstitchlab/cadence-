@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   Check,
@@ -26,6 +26,7 @@ import { accountHref, eventStartHref, validEventIntent, galleryHref } from './la
 import type { PreviewFeature } from './landing-routing.js';
 import { RoleDesk, MinisiteSlide } from './RoleDesks';
 import { LandingDock } from './OneDock';
+const PublicGallery=lazy(()=>import('./OneGallery'));
 import './landing.css';
 import './playlist.css';
 import './landing-preview-responsive.css';
@@ -747,7 +748,7 @@ export function Landing() {
   const home = index < 0;
   const tools = detail === "#fonctions";
   const events = detail === "#evenements";
-  const cardHref = connected || offlinePack ? enter : accountHref()+"&intent=inscription";
+  const galleryHome=home&&!tools&&!events;
 
   useEffect(() => {
     const select = () => { choose(universalIndex()); setDetail(window.location.hash); };
@@ -772,7 +773,7 @@ export function Landing() {
         : `https://lemondeaime.com/#${entry.id}`;
 
   return (
-    <div className="landing simple-landing">
+    <div className={"landing simple-landing"+(galleryHome?" website-landing":"")}>
       <header className="landing-header">
         <div className="landing-limit landing-header-inner">
           <a className="landing-logo" href="#accueil" aria-label="CADENCE, accueil"><Logo /></a>
@@ -781,7 +782,8 @@ export function Landing() {
       </header>
 
       <main id="accueil">
-        {!tools&&!events&&<section className="hero" aria-labelledby="hero-title">
+        {galleryHome&&<div className="landing-limit website-gallery"><Suspense fallback={<p role="status">Ouverture des modèles…</p>}><PublicGallery publicMode connected={connected}/></Suspense></div>}
+        {!home&&!tools&&!events&&<section className="hero" aria-labelledby="hero-title">
           <img
             key={entry.id}
             className="hero-photo"
@@ -795,11 +797,11 @@ export function Landing() {
           <div className="hero-inner landing-limit">
             <div className="hero-copy">
 
-              <h1 id="hero-title">{home?'Tout commence par vous.':entry.title}</h1>
-              <p className="hero-lede">{home?'Une carte. Tous vos projets.':entry.lede}</p>
+              <h1 id="hero-title">{entry.title}</h1>
+              <p className="hero-lede">{entry.lede}</p>
               {!home && entry.note && <p className="hero-note">{entry.note}</p>}
               <div className="hero-actions">
-                <a className="landing-button landing-button-light" href={home?cardHref:actionHref}>{home?(connected||offlinePack?enterLabel:"Créer ma carte"):entry.action}<ArrowUpRight size={17}/></a>
+                <a className="landing-button landing-button-light" href={actionHref}>{entry.action}<ArrowUpRight size={17}/></a>
               </div>
             </div>
 
@@ -864,7 +866,7 @@ export function Landing() {
           <a href="#accueil">Retour en haut ↑</a>
         </div>
       </footer>}
-      <LandingDock connected={connected} enter={enter} models={connected?'/#modeles':accountHref(undefined,'modeles')} create={create}/>
+      <LandingDock connected={connected} enter={enter} models={connected?'/#modeles':accountHref(undefined,'modeles')} create={create} websiteOnly={galleryHome}/>
     </div>
   );
 }
