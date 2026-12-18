@@ -4090,3 +4090,13 @@ input[type='checkbox'] {
     overflow-wrap: anywhere;
   }
 }
+
+/* Grouped workspace navigation: preserve the existing popover layout. */
+.nav-tabs > .pop-anchor { height: 100%; min-width: 0; }
+.nav-tabs > .pop-anchor > button { height: 100%; }
+.nav-tabs .popover .menu-item { height: auto; min-height: 40px; width: 100%; padding: 8px 12px; justify-content: flex-start; }
+.nav-tabs .popover .menu-item[aria-current="page"] { color: var(--accent); font-weight: 650; }
+@media (max-width: 480px) {
+  .nav-tabs > .pop-anchor > button { font-size: 11px; }
+  .nav-tabs > .pop-anchor .popover { left: 0; right: auto; }
+}
