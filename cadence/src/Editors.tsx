@@ -26,7 +26,7 @@ import type { Controls, Format, Modal, Moment, Plan, Preset, Task, Track } from 
 import { ExpenseForm, BudgetForm } from './Budget';
 import { ProviderForm, SiteForm } from './ProviderDetails';
 import { AccessForm } from './Access';
-import { money, engaged } from './management';
+import { money, engaged, newLine } from './management';
 import {
   conflictsOf,
   dayDiff,
@@ -359,6 +359,16 @@ function MomentForm(props: EditorProps & { item: Moment; startInLibrary?: boolea
                 Montant réglé
               </label>
             </div>
+          )}
+          {exists && !expense && !item.cost && !item.paid && plan.book.categories.length > 0 && (
+            <button type="button" className="moment-music" disabled={saving || name.trim() !== item.name || person !== item.provider || day !== item.day || a !== item.start || b !== item.end || Number(price) !== item.cost || paid !== item.paid || place.trim() !== item.place || track !== item.track || notes.trim() !== item.notes || instructions.trim() !== (item.instructions || '')}
+              onClick={() => open({ kind: 'expense', value: {
+                ...newLine(plan, item.provider), name: item.name, momentId: item.id,
+                date: isoAt(plan.date, item.day), stage: 'À estimer',
+              } })}>
+              <span>Préparer un dossier de devis<small>À partir du moment enregistré, sans envoyer de demande.</small></span>
+              <ChevronRight size={16} />
+            </button>
           )}
           {exists && music && (
             <button
