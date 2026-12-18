@@ -762,6 +762,8 @@ export function Landing() {
       ? create
       : entry.id === 'professionnels'
         ? (connected ? '/#bureau' : accountHref())
+        : entry.id === 'sites-internet'
+        ? (connected ? '/#modeles' : accountHref(undefined,'modeles'))
         : entry.id === 'participants'
         ? `https://lemondeaime.com/point-zero/#${entry.id}`
         : `https://lemondeaime.com/#${entry.id}`;

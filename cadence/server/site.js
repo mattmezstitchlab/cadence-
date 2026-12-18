@@ -1,3 +1,5 @@
+import { eventModel, normalizeTemplate } from './model-templates.js';
+
 export const sectionIds = [
   'cover',
   'story',
@@ -200,6 +202,8 @@ export function sanitizeSite(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   if (!['private', 'link'].includes(input.access)) return null;
   if (!(input.key === null || uid(input.key))) return null;
+  const template = input.template === undefined ? undefined : normalizeTemplate(input.template);
+  if (input.template !== undefined && !template) return null;
   const live = input.live === undefined ? 'auto' : input.live;
   if (!['auto', 'before', 'day', 'after'].includes(live)) return null;
   const timezone = input.timezone === undefined ? 'Europe/Paris' : input.timezone;
@@ -256,6 +260,7 @@ export function sanitizeSite(input) {
   }
   if (!['serif', 'sans'].includes(input.titleFont) || !['ink', 'paper'].includes(input.tone)) return null;
   return {
+    ...(template ? {template} : {}),
     key: input.key,
     access: input.access,
     sections,
@@ -324,6 +329,10 @@ export function projectSite(event, assets = {}, preview = false) {
   const open = new Set(visibleIds(sections));
   const images = assets.images || {};
   const coverImage = site.cover && images[site.cover] ? images[site.cover] : '';
+  // Model artwork is a private preview until explicitly imported and published
+  // through the existing document/cover circuit (including the separate public Worker).
+  const previewCover = preview && site.template ? eventModel(site.template.id)?.cover : '';
+  const fallbackCover = previewCover || assets.cover || '';
   const program = [...(event.moments || [])]
     .filter((moment) => moment && moment.name && moment.public === true)
     .sort((a, b) => a.day - b.day || a.start - b.start)
@@ -365,9 +374,9 @@ export function projectSite(event, assets = {}, preview = false) {
     timezone: site.timezone,
     sections: visibleIds(sections),
     cover: open.has('cover')
-      ? { image: coverImage, fallback: coverImage ? '' : assets.cover || '', venue: event.venue || '' }
+      ? { image: coverImage, fallback: coverImage ? '' : fallbackCover, venue: event.venue || '' }
       : null,
-    banner: phase === 'before' ? '' : coverImage || assets.cover || '',
+    banner: phase === 'before' ? '' : coverImage || fallbackCover,
     story: open.has('story') ? site.story : '',
     program: open.has('program') || open.has('now') ? program : [],
     places: open.has('places')

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Plan, Tab } from './model';
 import { displayDate } from './model';
-import { CalendarDays, UsersRound, Plus, ArrowUpRight, LayoutGrid } from 'lucide-react';
+import { CalendarDays, UsersRound, Plus, ArrowUpRight, LayoutGrid, Globe } from 'lucide-react';
 import { IdentityCard } from './Identity';
 import { eventCapabilities } from './capabilities';
 import './office.css';
@@ -11,7 +11,7 @@ export function Office({ plans, navigate, visit, create }: { plans: Plan[]; navi
   const [query, setQuery] = useState('');
   const match = (value: string) => value.toLowerCase().includes(query.trim().toLowerCase());
   return <section className="office-home">
-    <div className="office-heading"><div><h1>Mes espaces</h1><p>Une carte pour toutes vos activités.</p></div><button className="btn primary" onClick={create}><Plus size={18}/>Créer un événement</button></div>
+    <div className="office-heading"><div><h1>Mes espaces</h1><p>Une carte pour toutes vos activités.</p></div><div className="office-actions"><button className="btn primary" onClick={()=>navigate('modeles')}><Globe size={18}/>Découvrir les modèles</button><button className="btn" onClick={create}><Plus size={18}/>Créer un événement</button></div></div>
     <IdentityCard/>
     <div className="office-heading office-project-heading">
       <div className="office-actions" aria-label="Vues de mes espaces">

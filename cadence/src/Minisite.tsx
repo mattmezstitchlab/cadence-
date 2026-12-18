@@ -10,6 +10,7 @@ import { SiteCanvas, type SiteViewData } from './SiteView';
 import { PublicMomentButton } from './ui';
 import { readAccountIdentity } from './identity-account';
 import { identityPresentation } from './identity';
+import { eventModel } from '../server/model-templates.js';
 
 const publicSiteOrigin = (() => {
   const value = import.meta.env.NEXT_PUBLIC_CADENCE_PUBLIC_ORIGIN?.trim() || '';
@@ -173,6 +174,18 @@ export function Minisite({
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'Import impossible.');
     }
+  }
+  const selectedModel = site.template ? eventModel(site.template.id) : null;
+  async function importModelCover() {
+    if (!selectedModel) return;
+    setCardBusy(true);setProblem('');
+    try {
+      const response=await fetch(selectedModel.cover);
+      if(!response.ok) throw new Error('Couverture indisponible.');
+      const blob=await response.blob();
+      await upload(new File([blob],selectedModel.id+'.webp',{type:'image/webp'}),cover=>setSite(current=>({...current,cover,coverPublished:false})));
+    } catch(e) {setProblem(e instanceof Error ? e.message : 'Couverture indisponible.');}
+    finally {setCardBusy(false);}
   }
   async function save() {
     const clean = sanitizeSite(site) as SiteConfig | null;
@@ -354,6 +367,11 @@ export function Minisite({
               <option value="ink">Noir</option>
             </select>
           </label>
+          {selectedModel && <div className="panel" style={{padding:12}}>
+            <p><strong>{selectedModel.name}</strong></p>
+            <p className="form-note">La couverture du modèle est visible dans l’aperçu privé. Pour l’utiliser sur le site partagé, importez-la puis cochez sa publication.</p>
+            <button type="button" className="btn" disabled={cardBusy || saving} onClick={()=>void importModelCover()}>Utiliser la couverture du modèle</button>
+          </div>}
           <label className="btn slim file-pick">
             Photo de couverture
             <input

@@ -1,5 +1,5 @@
 const GENERIC_EVENT = '1';
-const WORKSPACE_TABS = new Set(['bureau', 'agenda', 'planning', 'prestataires', 'invites', 'budget', 'taches', 'site', 'communication']);
+const WORKSPACE_TABS = new Set(['modeles', 'bureau', 'agenda', 'planning', 'prestataires', 'invites', 'budget', 'taches', 'site', 'communication']);
 const PREVIEW_FEATURES = new Set([
   'planning',
   'prestataires',
@@ -43,15 +43,16 @@ export function eventStartHref(connected, formatId) {
   return `/?${params.toString()}`;
 }
 
-export function accountHref(formatId) {
+export function accountHref(formatId, destination) {
   const params = new URLSearchParams();
   params.set('compte', '');
   if (formatId) params.set('event', eventIntent(formatId));
+  else if (destination === 'modeles') params.set('destination', 'modeles');
   return `/?${params.toString()}`;
 }
 
-export function postAuthHref(formatId) {
-  return formatId ? `/?creation=${encodeURIComponent(eventIntent(formatId))}` : '/#bureau';
+export function postAuthHref(formatId, destination) {
+  return formatId ? `/?creation=${encodeURIComponent(eventIntent(formatId))}` : destination === 'modeles' ? '/#modeles' : '/#bureau';
 }
 
 export function validEventIntent(value, formatIds) {

@@ -59,6 +59,7 @@ export type SitePhase = 'before' | 'day' | 'after';
 export type SiteLive = 'auto' | SitePhase;
 export type SiteSection = { id: string; visible: boolean };
 export type SiteConfig = {
+  template?: import('../server/model-templates.js').TemplateRef;
   key: string | null;
   access: 'private' | 'link';
   sections: SiteSection[];

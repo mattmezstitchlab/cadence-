@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarPlus, Check, CircleAlert, LoaderCircle, Plus, RotateCcw, X } from 'lucide-react';
 import type { Commit, Format, Modal, Plan, Tab } from './model';
 import {
@@ -36,22 +36,21 @@ import { Agenda } from './Agenda';
 import { Minisite } from './Minisite';
 import { PublicSite } from './SiteView';
 
+import type { TemplateSelection } from './OneGallery';
+const OneGallery = lazy(() => import('./OneGallery'));
+
 const publicFormatIds = publicFormats.map((format) => format.id);
 
 function currentTab(): Tab {
   if (linkKey) return 'planning';
   const key = location.hash.replace(/^#\/?/, '');
-  return key === 'bureau' || key === 'agenda' || key === 'budget' || key === 'taches' || key === 'prestataires' || key === 'invites' || key === 'site' || key === 'communication'
+  return key === 'modeles' || key === 'bureau' || key === 'agenda' || key === 'budget' || key === 'taches' || key === 'prestataires' || key === 'invites' || key === 'site' || key === 'communication'
     ? key
     : 'planning';
 }
 async function loadEvents() {
-  const path = linkKey
-    ? `events?partage=${encodeURIComponent(linkKey)}`
-    : 'events' + (getLocal('initialise') ? '' : '?init=1');
-  const result = await request<Plan[]>(path);
-  if (!linkKey) setLocal('initialise', 'oui');
-  return result;
+  // Opening a new account must not copy sample events or guest lists.
+  return request<Plan[]>(linkKey ? `events?partage=${encodeURIComponent(linkKey)}` : 'events');
 }
 export default function App() {
   const showcase = new URLSearchParams(window.location.search).get('vitrine');
@@ -85,6 +84,7 @@ function Workspace() {
   const [activeId, setActiveId] = useState(getLocal('actif') || '');
   const [tab, setTab] = useState<Tab>(currentTab);
   const [modal, setModal] = useState<Modal | null>(null);
+  const [templateSelection,setTemplateSelection] = useState<TemplateSelection>();
   const [initialFormatId, setInitialFormatId] = useState<string | undefined>(undefined);
   const [creationIntent, setCreationIntent] = useState<string | null>(() => {
     const params = new URLSearchParams(window.location.search);
@@ -182,6 +182,7 @@ function Workspace() {
   }
   function clearCreationRequest() {
     setInitialFormatId(undefined);
+    setTemplateSelection(undefined);
     if (creationIntent === null) return;
     setCreationIntent(null);
     creationOpened.current = false;
@@ -191,9 +192,15 @@ function Workspace() {
   }
   function open(value: Modal) {
     setMutationError('');
-    if (value.kind === 'event' && value.action === 'create' && creationIntent === null)
-      setInitialFormatId(undefined);
+    if (value.kind === 'event' && value.action === 'create' && creationIntent === null) {
+      setInitialFormatId(undefined);setTemplateSelection(undefined);
+    }
     setModal(value);
+  }
+  function chooseTemplate(selection:TemplateSelection) {
+    if(readOnly||lock.current) return;
+    setInitialFormatId(selection.formatId);setTemplateSelection(selection);setMutationError('');
+    setModal({kind:'event',action:'create'});
   }
   function close() {
     if (!lock.current) {
@@ -330,7 +337,7 @@ function Workspace() {
           showCommunication={!readOnly}
         />
         <main className="page-limit workspace">
-          {tab === 'bureau' && !readOnly ? <Office plans={plans} navigate={navigate} visit={select} create={() => open({ kind: 'event', action: 'create' })} /> : plan && format ? (
+          {tab === 'modeles' && !readOnly ? <Suspense fallback={<p role="status">Chargement des modèles…</p>}><OneGallery formats={formats} back={()=>navigate('bureau')} choose={chooseTemplate}/></Suspense> : tab === 'bureau' && !readOnly ? <Office plans={plans} navigate={navigate} visit={select} create={() => open({ kind: 'event', action: 'create' })} /> : plan && format ? (
             <>
               <Banner
                 plan={plan}
@@ -393,6 +400,7 @@ function Workspace() {
             formats={formats}
             reusableProviders={readOnly ? [] : plans.filter(p => p.id !== plan?.id).flatMap(p => p.providers).filter(p => p.name.trim()).map(p => ({ name: p.name, role: p.role || '', email: p.email || '', phone: p.phone || '', website: p.website || '' }))}
             initialFormatId={initialFormatId}
+            templateSelection={templateSelection}
             modal={modal}
             close={close}
             create={create}

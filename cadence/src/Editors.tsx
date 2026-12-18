@@ -26,7 +26,7 @@ import type { Controls, Format, Modal, Moment, Plan, Preset, Task, Track } from 
 import { ExpenseForm, BudgetForm } from './Budget';
 import { ProviderForm, SiteForm } from './ProviderDetails';
 import { AccessForm } from './Access';
-import { money, engaged, newLine } from './management';
+import { money, engaged, newLine, type SiteConfig } from './management';
 import {
   conflictsOf,
   dayDiff,
@@ -49,12 +49,16 @@ import {
 } from './model';
 import { Avatar, ConfirmDelete, Dialog, Empty, MiniTime, SymbolIcon, TrackIcon, TrackStyle } from './ui';
 import { useMusic } from './music';
+import type { TemplateSelection } from './OneGallery';
+import { defaultSite } from '../server/site.js';
+import { eventModel } from '../server/model-templates.js';
 
 export type EditorProps = Controls & {
   modal: Modal;
   formats: Format[];
   reusableProviders?: { name: string; role: string; email: string; phone: string; website: string }[];
   initialFormatId?: string;
+  templateSelection?: TemplateSelection;
   close: () => void;
   create: (p: Plan) => Promise<boolean>;
   remove: () => Promise<boolean>;
@@ -548,7 +552,7 @@ function TrackForm(props: EditorProps & { item: Track }) {
   );
 }
 function EventForm(props: EditorProps & { action: 'create' | 'duplicate' | 'edit' }) {
-  const { close, create, commit, plan, action, error, formats, initialFormatId } = props;
+  const { close, create, commit, plan, action, error, formats, initialFormatId,templateSelection } = props;
   const fresh = action === 'create';
   const editing = action === 'edit';
   const suggestedFormat = formats.find((format) => format.id === initialFormatId);
@@ -559,7 +563,7 @@ function EventForm(props: EditorProps & { action: 'create' | 'duplicate' | 'edit
   const [venue, setVenue] = useState(fresh ? '' : plan.venue);
   const [guests, setGuests] = useState(fresh ? '' : String(plan.guests));
   const [budget, setBudget] = useState(fresh ? '' : String(plan.budget));
-  const [prefill, setPrefill] = useState(true);
+  const [prefill, setPrefill] = useState(!templateSelection);
   const heading = editing ? 'Modifier l’événement' : fresh ? 'Nouvel événement' : 'Dupliquer l’événement';
   async function submit(e: FormEvent) {
     prevent(e);
@@ -584,6 +588,7 @@ function EventForm(props: EditorProps & { action: 'create' | 'duplicate' | 'edit
           };
     const value = {
       ...base,
+      ...(fresh&&templateSelection?{book:{...base.book,site:{...defaultSite(format.id),template:templateSelection.template,story:templateSelection.story} as SiteConfig}}:{}),
       title: title.trim(),
       date,
       venue: venue.trim(),
@@ -620,12 +625,13 @@ function EventForm(props: EditorProps & { action: 'create' | 'duplicate' | 'edit
           <div className="format-intro">
             <SymbolIcon name={format.icon} />
             {format.name}
-            {fresh && (
+            {fresh && !templateSelection && (
               <button type="button" onClick={() => setStage(true)}>
                 Changer
               </button>
             )}
           </div>
+          {fresh&&templateSelection&&<p className="form-note">Modèle : {eventModel(templateSelection.template.id)?.name}. Le Studio s’ouvrira sur votre brouillon.</p>}
           <label>
             Nom de l’événement
             <input

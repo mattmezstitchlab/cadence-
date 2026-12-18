@@ -1,10 +1,12 @@
 import supabase from './db-client.js';
 import { applyApiHeaders } from '../server/http.js';
 import { createHash, randomUUID } from 'node:crypto';
-import { apiError, hydrate, prepareUpdate, syncPublicCover, unpack } from '../server/operations.js';
+import { apiError, hydrate, packProviders, prepareUpdate, syncPublicCover, unpack } from '../server/operations.js';
 import { account } from '../server/identity.js';
 import { shareOpen, sharePatch } from '../server/links.js';
 import { charge } from '../server/quota.js';
+import { defaultSite } from '../server/site.js';
+import { adaptTemplate } from '../server/model-templates.js';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
@@ -259,9 +261,18 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       const plan = parse(body.event);
       if (!plan) return res.status(400).json({ error: 'Vérifiez les informations de votre événement.' });
+      const row = { ...plan, id: randomUUID(), workspace, owner_id: user.id, revision: 1 };
+      const requestedTemplate = body.event?.book?.site?.template;
+      if (requestedTemplate !== undefined) {
+        const site = adaptTemplate(defaultSite(plan.format_id),plan.format_id,requestedTemplate,body.event.book.site.story || '');
+        if (!site) return res.status(400).json({ error: 'Le modèle ou son occasion ne correspond pas à cet événement.' });
+        const hydrated = await hydrate(row);
+        hydrated.book.site = site;
+        row.providers = packProviders(hydrated);
+      }
       const { data, error } = await supabase
         .from('events')
-        .insert({ ...plan, id: randomUUID(), workspace, owner_id: user.id, revision: 1 })
+        .insert(row)
         .select('*')
         .single();
       if (error) throw error;

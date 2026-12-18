@@ -87,8 +87,9 @@ function Account({ session }: { session: Session | null }) {
     new URLSearchParams(window.location.search).get('event'),
     publicFormats.map((format) => format.id),
   );
-  const accountReturn = accountHref(eventIntent);
-  const workspaceReturn = postAuthHref(eventIntent);
+  const destination = new URLSearchParams(window.location.search).get('destination');
+  const accountReturn = accountHref(eventIntent,destination);
+  const workspaceReturn = postAuthHref(eventIntent,destination);
   const [mode, setMode] = useState<Mode>(
     new URLSearchParams(window.location.search).get('intent') === 'inscription' ? 'inscription' : 'connexion',
   );

@@ -24,3 +24,15 @@ AIME ONE, branche preview-carte-ensemble :
 4. Activer les capacités non événementielles après validation du modèle de données et de la publication. La boutique, le portfolio universel et les sites indépendants ne sont pas encore absorbés.
 
 Aucun changement de production ni migration de base de données dans cette étape.
+
+## Continue 14 — bibliothèque intégrée
+
+Le registre public d'AIME ONE est figé au commit `933bf8e03fb2a66ebe689c0e7d5b978e64925593`, fichier `docs/MODELES-UNIVERS.json`. La projection `server/one-catalogue.js` conserve 141 identifiants, versions, auteurs, licences, 28 univers, 10 occasions, rubriques, pages, suggestions et références d'instruments, sans contenu de clients ni code importé. Les 141 couvertures cover-* documentées comme illustrations de démonstration ont été contrôlées par SHA-256 avant conversion WebP; leurs empreintes dérivées sont vérifiées par les tests. Les images numériques aux droits non établis ne sont pas importées. Les obligations AIME-Demo restent à examiner avant diffusion commerciale.
+
+- Mes espaces → Découvrir les modèles : filtre par intention, univers et recherche accent-insensible; activité de la carte utilisée uniquement pour ordonner les correspondances; nom et activité dans les aperçus privés.
+- 43 invitations et 2 formats éditoriaux événementiels sont adaptables aux 12 formats existants. Les occasions non présentes dans le moteur utilisent le format Réception privée, annoncé avant confirmation; l'occasion d'origine est conservée.
+- Une création compatible utilise l'API événementielle existante, persiste son identifiant/version/occasion de modèle et initialise les rubriques compatibles dans le mini-site privé, avec texte de carte uniquement sur choix explicite. Aucun contenu de démonstration importé. Le visuel modèle reste un aperçu privé jusqu'à import et publication dans le circuit existant des documents; le Worker public séparé reste inchangé.
+- Les autres 96 modèles sont consultables (aperçus, pages, rubriques et contrats), mais aucun faux site indépendant n'est créé. Le moteur universel de documents, les collections privées et la publication non événementielle constituent le prochain chantier.
+- Les nouveaux comptes n'appellent plus l'initialisation automatique d'exemples. Aucun événement existant n'est supprimé.
+
+Cette étape ne déploie ni production ni migration SQL.

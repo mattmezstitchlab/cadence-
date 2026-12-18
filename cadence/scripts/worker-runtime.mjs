@@ -256,6 +256,19 @@ try {
   });
   check('current planning revision is saved', saved.status === 200 && saved.body.revision === 2, JSON.stringify(saved.body));
   await json('http://127.0.0.1:8788/setup', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({rows:{events:[],expense_defaults:[{id:'divers',name:'Divers',pattern:''}]}}),
+  });
+  const template={id:'modele-cadence-mariage',version:'1.0.0',occasion:'mariage'};
+  const draft={...plan,title:'Nouveau projet',book:{site:{template,story:'Présentation choisie',key:'forged',access:'link',coverPublished:true,passes:[{secret:'DONT_COPY'}]},private:'DONT_COPY'}};
+  const createdTemplate=await json('http://127.0.0.1:8788/api/events',{method:'POST',headers:auth,body:JSON.stringify({event:draft})});
+  check('template creates one private real event without copying arbitrary book data',createdTemplate.status===201&&createdTemplate.body.book?.site?.template?.id===template.id&&createdTemplate.body.book.site.story==='Présentation choisie'&&createdTemplate.body.book.site.access==='private'&&createdTemplate.body.book.site.key===null&&createdTemplate.body.book.site.coverPublished===false&&createdTemplate.body.book.site.passes.length===0&&!createdTemplate.text.includes('DONT_COPY'),JSON.stringify(createdTemplate.body));
+  const reloadTemplate=await json('http://127.0.0.1:8788/api/events',{headers:auth});
+  check('template origin and draft are persisted on reload',reloadTemplate.status===200&&reloadTemplate.body.length===1&&reloadTemplate.body[0].book.site.template.id===template.id,JSON.stringify(reloadTemplate.body));
+  const badTemplate=await json('http://127.0.0.1:8788/api/events',{method:'POST',headers:auth,body:JSON.stringify({event:{...draft,format_id:'concert'}})});
+  check('incompatible event template rejected',badTemplate.status===400,JSON.stringify(badTemplate.body));
+
+  await json('http://127.0.0.1:8788/setup', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
