@@ -24,6 +24,7 @@ import { previewCategories, previewMoments, previewTasks, previewTracks } from '
 import { browserAuth } from './session';
 import { accountHref, eventStartHref, validEventIntent } from './landing-routing.js';
 import type { PreviewFeature } from './landing-routing.js';
+import { RoleDesk, navFor, type DeskRole } from './RoleDesks';
 import './landing.css';
 import './playlist.css';
 import './landing-preview-responsive.css';
@@ -489,20 +490,52 @@ function pendingCreationIntent() {
 }
 
 function ShowcaseExperience() {
-  const [feature, setFeature] = useState<PreviewFeature>('planning');
+  const [role, setRole] = useState<'organizer' | DeskRole>('organizer');
+  const [feature, setFeature] = useState('planning');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
-  const current = previewFeatures.find((item) => item.id === feature)!;
-  const index = previewFeatures.findIndex((item) => item.id === feature) + 1;
+  const plan = useMemo(() => createPreviewPlan(), []);
+  const room = useMemo(() => createPreviewRoom(), []);
+  const features = role === 'organizer'
+    ? previewFeatures
+    : navFor(role).map(([id, label]) => ({
+        id,
+        label,
+        description: 'Même journée au Domaine, limitée à ce qui est autorisé pour ce rôle.',
+      }));
+  const current = features.find((item) => item.id === feature) || features[0];
+  const index = features.findIndex((item) => item.id === current.id) + 1;
+  const chooseRole = (next: 'organizer' | DeskRole) => {
+    setRole(next);
+    setFeature(next === 'organizer' ? 'planning' : navFor(next)[0][0]);
+  };
 
   return (
     <div className="showcase-interactive">
-      <div className="feature-selector" role="group" aria-label="Choisir une interface à découvrir">
-        {previewFeatures.map((item) => (
+      <div className="feature-selector" role="group" aria-label="Choisir une expérience">
+        {([
+          ['organizer', '01 — Organisateurs'],
+          ['participant', '02 — Participants'],
+          ['provider', '03 — Prestataires'],
+          ['team', '04 — Équipe'],
+        ] as const).map(([id, label]) => (
           <button
-            className={'feature-chip' + (feature === item.id ? ' active' : '')}
+            className={'feature-chip' + (role === id ? ' active' : '')}
+            key={id}
+            type="button"
+            aria-pressed={role === id}
+            onClick={() => chooseRole(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="feature-selector" role="group" aria-label="Choisir une interface à découvrir">
+        {features.map((item) => (
+          <button
+            className={'feature-chip' + (current.id === item.id ? ' active' : '')}
             key={item.id}
             type="button"
-            aria-pressed={feature === item.id}
+            aria-pressed={current.id === item.id}
             onClick={() => setFeature(item.id)}
           >
             {item.label}
@@ -539,7 +572,15 @@ function ShowcaseExperience() {
                   <span className="chrome-mark">{current.label}</span>
                 </div>
                 <div className="showcase-preview-viewport desktop-preview-viewport">
-                  <ShowcaseRoute key={`desktop-${feature}`} feature={feature} embedded />
+                  {role === 'organizer' ? (
+                    <ShowcaseRoute key={`desktop-${current.id}`} feature={current.id as PreviewFeature} embedded />
+                  ) : (
+                    <div className="showcase-route showcase-route-embedded showcase-preview-scope" data-showcase={role}>
+                      <div className="showcase-inert" inert>
+                        <RoleDesk role={role} section={current.id} plan={plan} room={room} />
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="desktop-base" aria-hidden="true"><span /></div>
@@ -550,7 +591,15 @@ function ShowcaseExperience() {
             <div className="phone-frame">
               <span className="phone-camera" aria-hidden="true" />
               <div className="showcase-preview-viewport mobile-preview-viewport">
-                <ShowcaseRoute key={`mobile-${feature}`} feature={feature} embedded />
+                {role === 'organizer' ? (
+                  <ShowcaseRoute key={`mobile-${current.id}`} feature={current.id as PreviewFeature} embedded />
+                ) : (
+                  <div className="showcase-route showcase-route-embedded showcase-preview-scope" data-showcase={role}>
+                    <div className="showcase-inert" inert>
+                      <RoleDesk role={role} section={current.id} plan={plan} room={room} />
+                    </div>
+                  </div>
+                )}
               </div>
               <span className="phone-home" aria-hidden="true" />
             </div>
@@ -664,6 +713,14 @@ export function Landing() {
           }}>
             <Logo />
           </a>
+          <details className="app-switch">
+            <summary>Applications</summary>
+            <div>
+              <a href="https://lemondeaime.com/">AIME ONE</a>
+              <a href="#accueil" aria-current="page">CADENCE</a>
+              <a href="https://lemondeaime.com/point-zero/">POINT ZÉRO</a>
+            </div>
+          </details>
           <nav className="landing-nav" aria-label="Navigation principale">
             {universalEntries.map((item) => (
               <a

@@ -18,6 +18,8 @@ import DayDesk, { OfflineButton, OfflineLanding } from './DayDesk';
 import { Authenticated } from './Account';
 import { Landing, ShowcaseRoute } from './Landing';
 import { RoleBench } from './RoleBench';
+import { Spaces } from './Spaces';
+import { SupportRequest } from './SupportRequest';
 import { publicFormats } from './catalog';
 import { isPreviewFeature, isRootLanding, validEventIntent } from './landing-routing.js';
 import { cachedLaunch, deskBase, hasLocal } from './offline';
@@ -37,7 +39,7 @@ const publicFormatIds = publicFormats.map((format) => format.id);
 function currentTab(): Tab {
   if (linkKey) return 'planning';
   const key = location.hash.replace(/^#\/?/, '');
-  return key === 'budget' || key === 'taches' || key === 'prestataires' || key === 'invites' || key === 'site'
+  return key === 'budget' || key === 'taches' || key === 'prestataires' || key === 'invites' || key === 'site' || key === 'communication'
     ? key
     : 'planning';
 }
@@ -52,6 +54,10 @@ async function loadEvents() {
 export default function App() {
   const showcase = new URLSearchParams(window.location.search).get('vitrine');
   if (isPreviewFeature(showcase)) return <ShowcaseRoute feature={showcase} />;
+  const space = new URLSearchParams(window.location.search).get('espace');
+  if (space === 'participant' || space === 'prestataire' || space === 'equipe') {
+    return <Spaces role={space === 'equipe' ? 'team' : space === 'prestataire' ? 'provider' : 'participant'} />;
+  }
   if (new URLSearchParams(window.location.search).get('roles') === 'essai') return <RoleBench />;
   if (siteKey) return <PublicSite />;
   if (teamKey) return <DayDesk />;
@@ -319,6 +325,7 @@ function Workspace() {
           open={open}
           tab={tab}
           readOnly={readOnly}
+          showCommunication={!readOnly}
         />
         <main className="page-limit workspace">
           {plan && format ? (
@@ -364,6 +371,7 @@ function Workspace() {
               {tab === 'site' && !readOnly && (
                 <Minisite plan={plan} format={format} commit={commit} saving={saving} />
               )}
+              {tab === 'communication' && !readOnly && <SupportRequest plan={plan} />}
             </>
           ) : (
             <section className="app-state no-events">

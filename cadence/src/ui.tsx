@@ -570,6 +570,7 @@ export function Header({
   tab,
   open,
   readOnly,
+  showCommunication = false,
 }: {
   plans: Plan[];
   active?: Plan;
@@ -579,6 +580,7 @@ export function Header({
   tab: Tab;
   open: Controls['open'];
   readOnly: boolean;
+  showCommunication?: boolean;
 }) {
   function nav(id: Tab, label: string, Icon: LucideIcon) {
     return (
@@ -663,6 +665,7 @@ export function Header({
             {nav('budget', 'Budget', Wallet)}
             {nav('taches', 'Tâches', ListChecks)}
             {nav('site', 'Mini-site', Globe)}
+            {showCommunication && nav('communication', 'Communication', Printer)}
           </nav>
         )}
         <div className="header-actions">

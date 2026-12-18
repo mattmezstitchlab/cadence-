@@ -1,5 +1,5 @@
 const GENERIC_EVENT = '1';
-const WORKSPACE_TABS = new Set(['planning', 'prestataires', 'invites', 'budget', 'taches']);
+const WORKSPACE_TABS = new Set(['planning', 'prestataires', 'invites', 'budget', 'taches', 'site', 'communication']);
 const PREVIEW_FEATURES = new Set([
   'planning',
   'prestataires',
@@ -21,6 +21,7 @@ export function isRootLanding(pathname, search, hash) {
   const params = new URLSearchParams(search);
   if (params.has('compte') || params.has('creation') || isPreviewFeature(params.get('vitrine'))) return false;
   if (params.get('equipe') || params.get('jour') || params.get('partage')) return false;
+  if (params.get('espace') === 'participant' || params.get('espace') === 'prestataire' || params.get('espace') === 'equipe') return false;
   if (params.has('musique') || params.has('dj')) return false;
   const route = hash.replace(/^#\/?/, '');
   return !WORKSPACE_TABS.has(route);

@@ -13,6 +13,7 @@ import {
   committed,
   paid,
 } from '../server/operations.js';
+import { vendorLedger, visibleMissions } from '../server/projection.js';
 import { room } from '../server/room.js';
 
 function directory(event, role) {
@@ -108,14 +109,16 @@ async function snapshot(event, r) {
       instructions: instructions || '',
       responsible: event.providers.find((p) => p.id === provider)?.name || '',
     }));
-  const finance = r.finance
-    ? {
-        currency: book.currency,
-        budget: event.budget,
-        committed: book.lines.reduce((a, l) => a + committed(l), 0),
-        paid: book.lines.reduce((a, l) => a + paid(l), 0),
-      }
-    : null;
+  const finance = r.role === 'vendor'
+    ? (r.finance ? vendorLedger(book, r.target) : null)
+    : r.finance
+      ? {
+          currency: book.currency,
+          budget: event.budget,
+          committed: book.lines.reduce((a, l) => a + committed(l), 0),
+          paid: book.lines.reduce((a, l) => a + paid(l), 0),
+        }
+      : null;
   return {
     id: event.id,
     title: event.title,
@@ -135,11 +138,14 @@ async function snapshot(event, r) {
     address: book.address,
     parking: book.parking,
     routes: book.routes,
-    tasks: group
-      ? event.tasks
-          .filter((t) => t.priority || t.day === 0 || !t.done)
-          .map(({ id, name, day, done, priority }) => ({ id, name, day, done, priority: !!priority }))
-      : [],
+    tasks: visibleMissions(event.tasks, r).map(({ id, name, day, done, priority, assignee }) => ({
+      id,
+      name,
+      day,
+      done,
+      priority: !!priority,
+      assignee: assignee || '',
+    })),
     journal: group
       ? book.journal.filter((n) => n.received && ['Incident', 'Note terrain', 'Attente'].includes(n.kind))
       : [],

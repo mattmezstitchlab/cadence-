@@ -93,7 +93,7 @@ export const capabilities = [
     guest: 'denied',
     provider: 'denied',
     team: 'partial',
-    note: 'Le lien de partage force budget et coûts à 0. Le Jour J n’envoie les totaux que si finance est vrai sur le rôle. Un prestataire ne doit pas recevoir les paiements des autres : ce garde-fou n’est pas encore isolé ligne par ligne.',
+    note: 'Le lien de partage force budget et coûts à 0, et n’est pas une vue participant. Le Jour J d’un prestataire ne reçoit plus que ses propres lignes, via vendorLedger, et seulement si le drapeau finance est ouvert.',
   },
   {
     id: 'contracts',
@@ -129,7 +129,7 @@ export const capabilities = [
     guest: 'denied',
     provider: 'partial',
     team: 'partial',
-    note: 'Les tâches du Jour J vont à l’admin et au coordinateur, pas à un témoin limité à ses missions.',
+    note: 'Les tâches d’un coordinateur restent groupées. Tout autre rôle ne reçoit que les missions dont assignee est exactement son identifiant. Sans attribution, la liste est vide.',
   },
   {
     id: 'contacts',
