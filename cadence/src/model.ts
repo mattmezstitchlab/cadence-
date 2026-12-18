@@ -47,7 +47,7 @@ export type Plan = {
   share_key: string | null;
   revision: number;
 };
-export type Tab = 'planning' | 'prestataires' | 'invites' | 'budget' | 'taches' | 'site' | 'communication';
+export type Tab = 'agenda' | 'planning' | 'prestataires' | 'invites' | 'budget' | 'taches' | 'site' | 'communication';
 export type Modal =
   | { kind: 'moment'; value: Moment; library?: boolean }
   | { kind: 'track'; value: Track }
