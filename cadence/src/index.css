@@ -4098,5 +4098,5 @@ input[type='checkbox'] {
 .nav-tabs .popover .menu-item[aria-current="page"] { color: var(--accent); font-weight: 650; }
 @media (max-width: 480px) {
   .nav-tabs > .pop-anchor > button { font-size: 11px; }
-  .nav-tabs > .pop-anchor .popover { left: 0; right: auto; }
+  .nav-tabs > .pop-anchor .popover { left: 50%; right: auto; transform: translateX(-50%); min-width: 180px; animation: none; }
 }
