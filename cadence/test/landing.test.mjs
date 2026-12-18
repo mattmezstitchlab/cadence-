@@ -69,7 +69,15 @@ test('the landing keeps the twelve real event types and uses twelve distinct loc
     );
   }
   assert.ok(landing.includes('Chaque événement a son rythme.'));
-  assert.ok(landing.includes('Imaginez. Organisez. Coordonnez. Profitez.'));
+  assert.ok(landing.includes('Imaginer, organiser, coordonner et profiter de son événement.'));
+  assert.ok(landing.includes('Les moments se vivent ensemble.'));
+  assert.ok(landing.includes('Chaque talent compte.'));
+  assert.ok(landing.includes('Chaque métier mérite son univers.'));
+  assert.ok(landing.includes('Une identité. Tous les supports.'));
+  assert.ok(landing.includes('Présenter mon activité'));
+  assert.ok(landing.includes('Découvrir les modèles'));
+  assert.ok(landing.includes('Découvrir nos créations'));
+  assert.equal(landing.includes('Imaginez. Organisez. Coordonnez. Profitez.'), false);
   assert.ok(landing.includes("Tout s'accorde."));
   assert.ok(landing.includes('Hors connexion'));
   assert.ok(landing.includes('Ordinateur'));

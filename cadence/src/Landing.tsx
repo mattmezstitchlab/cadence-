@@ -562,6 +562,65 @@ function ShowcaseExperience() {
   );
 }
 
+const universalEntries = [
+  {
+    id: 'participants',
+    menu: 'Participants',
+    title: 'Les moments se vivent ensemble.',
+    lede: 'Retrouver une invitation, participer à un événement et créer sa carte personnelle.',
+    action: 'Participer',
+    note: 'L’invitation se retrouve avec le lien envoyé par l’organisateur. La recherche publique n’est pas ouverte.',
+    image: '/images/table.webp',
+    alt: 'Une table dressée pour un moment partagé',
+  },
+  {
+    id: 'organisateurs',
+    menu: 'Organisateurs',
+    title: 'Chaque événement a son rythme.',
+    lede: 'Imaginer, organiser, coordonner et profiter de son événement.',
+    action: 'Organiser',
+    note: '',
+    image: '/images/mariage.webp',
+    alt: 'Un couple de mariés dans un jardin au coucher du soleil',
+  },
+  {
+    id: 'professionnels',
+    menu: 'Professionnels',
+    title: 'Chaque talent compte.',
+    lede: 'Présenter son activité et collaborer aux événements.',
+    action: 'Présenter mon activité',
+    note: 'Le registre public des professionnels n’est pas encore ouvert.',
+    image: '/images/portrait1.webp',
+    alt: 'Portrait d’un professionnel',
+  },
+  {
+    id: 'sites-internet',
+    menu: 'Sites Internet',
+    title: 'Chaque métier mérite son univers.',
+    lede: 'Découvrir des modèles de sites personnalisables adaptés à son activité.',
+    action: 'Découvrir les modèles',
+    note: '',
+    image: '/images/scene.webp',
+    alt: 'Un lieu qui pourrait accueillir un site sur mesure',
+  },
+  {
+    id: 'communication',
+    menu: 'Communication',
+    title: 'Une identité. Tous les supports.',
+    lede: 'Créer ses supports graphiques, imprimés et numériques.',
+    action: 'Découvrir nos créations',
+    note: '',
+    image: '/images/fete.webp',
+    alt: 'Une soirée, un support de communication vivant',
+  },
+] as const;
+
+function universalIndex() {
+  const id = window.location.hash.replace(/^#/, '');
+  const index = universalEntries.findIndex((entry) => entry.id === id);
+  return index < 0 ? 0 : index;
+}
+
 export function Landing() {
   const connected = useConnected();
   const formats = useFormats();
@@ -569,32 +628,69 @@ export function Landing() {
   const offlinePack = (cachedLaunch || !navigator.onLine) && hasLocal();
   const create = eventStartHref(connected, pending);
   const enter = offlinePack ? deskBase() : connected ? '/#planning' : accountHref(pending);
-  const discover = offlinePack || connected ? enter : '#fonctions';
-  const createLabel = 'Créer mon événement';
   const enterLabel = offlinePack ? 'Ouvrir le pack' : connected ? 'Mes événements' : 'Connexion';
-  const secondaryLabel = offlinePack ? 'Ouvrir le pack hors-ligne' : connected ? 'Mes événements' : 'Découvrir Cadence';
+  const [index, choose] = useState(universalIndex);
+  const entry = universalEntries[index];
+
+  useEffect(() => {
+    const select = () => choose(universalIndex());
+    window.addEventListener('hashchange', select);
+    return () => window.removeEventListener('hashchange', select);
+  }, []);
+
+  const selectEntry = (id: string) => {
+    const next = universalEntries.findIndex((item) => item.id === id);
+    if (next < 0) return;
+    choose(next);
+    const url = `${window.location.pathname}${window.location.search}#${id}`;
+    window.history.replaceState(window.history.state, '', url);
+  };
+
+  const actionHref =
+    entry.id === 'organisateurs'
+      ? create
+      : entry.id === 'participants' || entry.id === 'professionnels'
+        ? `https://lemondeaime.com/point-zero/#${entry.id}`
+        : `https://lemondeaime.com/#${entry.id}`;
 
   return (
     <div className="landing">
       <header className="landing-header">
         <div className="landing-limit landing-header-inner">
-          <a className="landing-logo" href="#accueil" aria-label="CADENCE, accueil">
+          <a className="landing-logo" href="#participants" aria-label="CADENCE, accueil" onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button) return;
+            event.preventDefault();
+            selectEntry('participants');
+          }}>
             <Logo />
           </a>
           <nav className="landing-nav" aria-label="Navigation principale">
-            <a href="#fonctions">Fonctionnalités</a>
-            <a href="#evenements">Événements</a>
-            <a href={enter}>{enterLabel}</a>
+            {universalEntries.map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                aria-current={item.id === entry.id ? 'page' : undefined}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button) return;
+                  event.preventDefault();
+                  selectEntry(item.id);
+                }}
+              >
+                {item.menu}
+              </a>
+            ))}
           </nav>
+          <a className="landing-account" href={enter}>{enterLabel}</a>
         </div>
       </header>
 
       <main id="accueil">
         <section className="hero" aria-labelledby="hero-title">
           <img
+            key={entry.id}
             className="hero-photo"
-            src="/images/mariage.webp"
-            alt="Un couple de mariés dans un jardin au coucher du soleil"
+            src={entry.image}
+            alt={entry.alt}
             fetchPriority="high"
             width="1536"
             height="512"
@@ -602,15 +698,17 @@ export function Landing() {
           <div className="hero-shade" />
           <div className="hero-inner landing-limit">
             <div className="hero-copy">
-              <p className="hero-eyebrow">L’art de tout coordonner</p>
-              <h1 id="hero-title">Chaque événement a son rythme.</h1>
-              <p className="hero-lede">Imaginez. Organisez. Coordonnez. Profitez.</p>
+              <p className="hero-eyebrow">{entry.menu}</p>
+              <h1 id="hero-title">{entry.title}</h1>
+              <p className="hero-lede">{entry.lede}</p>
+              {entry.note && <p className="hero-note">{entry.note}</p>}
               <div className="hero-actions">
-                <a className="landing-button landing-button-light" href={create}>
-                  {createLabel}<ArrowUpRight size={17} />
-                </a>
-                <a className="landing-button landing-button-outline" href={discover}>
-                  {secondaryLabel}
+                <a
+                  className="landing-button landing-button-light"
+                  href={actionHref}
+                  {...(actionHref.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}
+                >
+                  {entry.action}<ArrowUpRight size={17} />
                 </a>
               </div>
             </div>
@@ -674,7 +772,7 @@ export function Landing() {
           </div>
           <div className="footer-actions">
             <a className="landing-button landing-button-dark" href={create}>
-              {createLabel}<ArrowUpRight size={17} />
+              Organiser<ArrowUpRight size={17} />
             </a>
             <a className="footer-link" href={enter}>{enterLabel}</a>
           </div>
