@@ -673,6 +673,7 @@ export function Header({
           <nav className="nav-tabs" aria-label="Sections">
             {nav('site', 'Mon événement', Globe)}
             {group('Organiser', CalendarDays, [
+              ['bureau', 'Mon bureau', CalendarDays],
               ['agenda', 'Mon agenda', CalendarDays],
               ['planning', 'Planning', CalendarDays],
               ['taches', 'Tâches', ListChecks],
