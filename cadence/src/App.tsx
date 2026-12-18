@@ -167,7 +167,7 @@ function Workspace() {
     setProviderFilter('');
     setFocusId('');
   }
-  function select(id: string, destination: Tab = 'planning') {
+  function select(id: string, destination: Tab = 'site') {
     if (lock.current) return;
     setActiveId(id);
     setLocal('actif', id);
@@ -276,7 +276,7 @@ function Workspace() {
   async function remove() {
     const result = await mutate('DELETE', { id: plan.id, revision: plan.revision });
     if (result) {
-      select(plans.find((p) => p.id !== plan.id)?.id || '');
+      select(plans.find((p) => p.id !== plan.id)?.id || '', 'planning');
       setToast('Événement supprimé');
     }
     return !!result;
