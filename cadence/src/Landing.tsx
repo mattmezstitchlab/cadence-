@@ -24,7 +24,7 @@ import { previewCategories, previewMoments, previewTasks, previewTracks } from '
 import { browserAuth } from './session';
 import { accountHref, eventStartHref, validEventIntent } from './landing-routing.js';
 import type { PreviewFeature } from './landing-routing.js';
-import { RoleDesk, MinisiteSlide, navFor, type DeskRole } from './RoleDesks';
+import { RoleDesk, MinisiteSlide } from './RoleDesks';
 import './landing.css';
 import './playlist.css';
 import './landing-preview-responsive.css';
