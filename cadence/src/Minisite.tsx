@@ -78,6 +78,8 @@ export function Minisite({
     const dialog = previewDialog.current;
     if (mode === 'preview' && dialog && !dialog.open) dialog.showModal();
   }, [mode]);
+  const [tools, setTools] = useState<'none' | 'sections' | 'settings'>('none');
+  const [advanced, setAdvanced] = useState(false);
   const [frame, setFrame] = useState<'desktop' | 'mobile'>('desktop');
   const [phase, setPhase] = useState<SitePhase>('before');
   const [selected, setSelected] = useState('cover');
@@ -208,7 +210,7 @@ export function Minisite({
           <span className="form-note">Aperçu indépendant de la date. L’identité et le lien invité restent communs.</span>
         </div>
       )}
-      {mode === 'edit' && (
+      {mode === 'edit' && advanced && (
         <div className="site-live">
           <label>
             Affichage invité
@@ -235,7 +237,14 @@ export function Minisite({
         </div>
       )}
       {mode === 'edit' && (
-        <div className="site-studio">
+        <div className="site-modes" aria-label="Outils de personnalisation">
+          <button type="button" aria-pressed={tools === 'sections'} onClick={() => setTools(tools === 'sections' ? 'none' : 'sections')}>Sections</button>
+          <button type="button" aria-pressed={tools === 'settings'} onClick={() => setTools(tools === 'settings' ? 'none' : 'settings')}>Personnaliser</button>
+          <button type="button" aria-pressed={advanced} onClick={() => setAdvanced(!advanced)}>Réglages avancés</button>
+        </div>
+      )}
+      {mode === 'edit' && (
+        <div className={`site-studio site-tools-${tools}`}>
           <aside className="site-studio-sidebar" aria-label="Sections du mini-site">
           <h3>Sections</h3>
           <div className="site-sections">
@@ -255,7 +264,7 @@ export function Minisite({
                     }
                   />
                   </label>
-                <button type="button" className="site-section-name" aria-pressed={selected === section.id} draggable onDragStart={(event) => { event.dataTransfer.setData("text/plain", section.id); setDragged(section.id); }} onDragEnd={() => setDragged(null)} onClick={() => setSelected(section.id)}>{names[section.id]}</button>
+                <button type="button" className="site-section-name" aria-pressed={selected === section.id} draggable onDragStart={(event) => { event.dataTransfer.setData("text/plain", section.id); setDragged(section.id); }} onDragEnd={() => setDragged(null)} onClick={() => { setSelected(section.id); setTools("settings"); }}>{names[section.id]}</button>
                 <button type="button" aria-label={`Monter ${names[section.id]}`} onClick={() => move(index, -1)}>
                   ↑
                 </button>
