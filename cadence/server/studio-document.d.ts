@@ -1,10 +1,11 @@
+import type { ContentRecord, SharedLinks } from './shared-content.js';
 import type { OneModel } from './one-catalogue.js';
 export type StudioTemplate={id:string;version:string};
 export type StudioPage={id:string;name:string;visible:boolean};
 export type StudioSection={id:string;page:string;kind:string;source:string;heading:string;body:string;visible:boolean;layout:'list'|'grid'};
 export type StudioRecord={id:string;title:string;body:string;visible:boolean};
-export type StudioDraft={schema:1;title:string;subtitle:string;intro:string;cover:boolean;accent:string;pages:StudioPage[];sections:StudioSection[];collections:Record<string,StudioRecord[]>};
-export type StudioSpace={id:string;template:StudioTemplate;draft:StudioDraft;revision:number;updated_at:string};
+export type StudioDraft={schema:1;title:string;subtitle:string;intro:string;cover:boolean;accent:string;pages:StudioPage[];sections:StudioSection[];collections:Record<string,StudioRecord[]>;sharedCollections?:SharedLinks;linkedEventId?:string};
+export type StudioSpace={id:string;template:StudioTemplate;draft:StudioDraft;revision:number;updated_at:string;sharedRecords?:ContentRecord[]};
 export const collectionLabels:Readonly<Record<string,string>>;
 export const studioModels:OneModel[];
 export function studioModel(id:unknown):OneModel|null;

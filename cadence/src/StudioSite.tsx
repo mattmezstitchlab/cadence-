@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, Globe, LayoutGrid, List, Plus, Save, Sparkles, Trash2, UserRound } from 'lucide-react';
 import { collectionLabels, studioModel, type StudioDraft, type StudioRecord, type StudioSection, type StudioSpace } from '../server/studio-document.js';
-import { errText, request } from './model';
+import { errText, request, type Plan, type Tab } from './model';
+import { collectionView, linkedIds, type ContentRecord } from '../server/shared-content.js';
+import { SharedPicker } from './ContentLibrary';
+import { eventCapabilities } from './capabilities';
 import './studio-site.css';
 
 import StudioSpaces from './StudioSpaces';
 
 const uid=()=>crypto.randomUUID();
-function Preview({draft,modelId,page,preview,select}:{draft:StudioDraft;modelId:string;page:string;preview:boolean;select:(id:string)=>void}){
+function Preview({draft,modelId,page,preview,select,sharedRecords}:{draft:StudioDraft;modelId:string;page:string;preview:boolean;select:(id:string)=>void;sharedRecords:ContentRecord[]}){
  const model=studioModel(modelId);
  const current=draft.pages.find(p=>p.id===page);
  const blocks=draft.sections.filter(s=>s.page===page&&(preview?s.visible:true));
@@ -15,12 +18,12 @@ function Preview({draft,modelId,page,preview,select}:{draft:StudioDraft;modelId:
   <header className="studio-preview-nav"><strong>{draft.title}</strong><span>{current?.name}</span></header>
   {page===draft.pages[0]?.id&&<div className={'studio-hero'+(draft.cover&&model?' has-cover':'')} style={draft.cover&&model?{backgroundImage:'linear-gradient(0deg,#0009,#0002),url("'+model.cover+'")'}:undefined}><div><h1>{draft.title}</h1>{draft.subtitle&&<p>{draft.subtitle}</p>}{draft.intro&&<p>{draft.intro}</p>}</div></div>}
   {blocks.map(s=>{
-   const records=(draft.collections[s.source]||[]).filter(r=>r.visible);
+   const records=collectionView(draft,s.source,sharedRecords);
    if(preview&&!s.body&&!records.length)return null;
    return <section key={s.id} className={'studio-preview-block'+(!s.visible?' studio-hidden':'')}>
     {!preview&&<button className="studio-edit-block" onClick={()=>select(s.id)}>{s.visible?'Modifier':'Masquée · Modifier'}</button>}
     {s.heading&&<h2>{s.heading}</h2>}{s.body&&<p className="studio-pre">{s.body}</p>}
-    {!!s.source&&<div className={'studio-records '+s.layout}>{records.map(r=><article key={r.id}><h3>{r.title}</h3>{r.body&&<p className="studio-pre">{r.body}</p>}</article>)}{!preview&&!records.length&&<p className="studio-muted">Aucun contenu dans {collectionLabels[s.source]||s.source}.</p>}</div>}
+    {!!s.source&&<div className={'studio-records '+s.layout}>{records.map(r=><article key={r.key}><h3>{r.title}</h3>{r.body&&<p className="studio-pre">{r.body}</p>}</article>)}{!preview&&!records.length&&<p className="studio-muted">Aucun contenu dans {collectionLabels[s.source]||s.source}.</p>}</div>}
    </section>;
   })}
   <footer className="studio-preview-footer">{draft.title}</footer>
@@ -40,9 +43,11 @@ function RecordList({draft,source,change}:{draft:StudioDraft;source:string;chang
  </div>;
 }
 
-function SiteEditor({space,back,onDirty}:{space:StudioSpace;back:()=>void;onDirty:(dirty:boolean)=>void}){
+function SiteEditor({space,back,onDirty,plans,visit}:{space:StudioSpace;back:()=>void;onDirty:(dirty:boolean)=>void;plans:Plan[];visit:(id:string,tab:Tab)=>void}){
  const [stored,setStored]=useState(space);
  const [draft,setDraft]=useState(space.draft);
+ const [sharedRecords,setSharedRecords]=useState<ContentRecord[]>(space.sharedRecords||[]);
+ const mergeRecords=useCallback((items:ContentRecord[])=>setSharedRecords(prev=>{const map=new Map(prev.map(r=>[r.id,r]));for(const r of items){const old=map.get(r.id);if(!old||r.revision>=old.revision)map.set(r.id,r);}return [...map.values()];}),[]);
  const [page,setPage]=useState(space.draft.pages[0].id);
  const [selection,setSelection]=useState('');
  const [panel,setPanel]=useState<'me'|'ai'>('me');
@@ -53,6 +58,7 @@ function SiteEditor({space,back,onDirty}:{space:StudioSpace;back:()=>void;onDirt
  const lock=useRef(false);
  const dirty=JSON.stringify(stored.draft)!==JSON.stringify(draft);
  const model=studioModel(stored.template.id);
+ const linkedEvent=plans.find(p=>p.id===draft.linkedEventId);
  const activePage=draft.pages.find(p=>p.id===page)||draft.pages[0];
  const blocks=draft.sections.filter(s=>s.page===activePage.id);
  const block=blocks.find(s=>s.id===selection);
@@ -75,7 +81,7 @@ function SiteEditor({space,back,onDirty}:{space:StudioSpace;back:()=>void;onDirt
  }
  async function save(){
   if(lock.current||!dirty)return;lock.current=true;setSaving(true);setMessage('');
-  try{const saved=await request<StudioSpace>('studio','PUT',{id:stored.id,revision:stored.revision,draft});setStored(saved);setDraft(saved.draft);setMessage('Enregistré.');}catch(e){setMessage(errText(e));}finally{lock.current=false;setSaving(false);}
+  try{const saved=await request<StudioSpace>('studio','PUT',{id:stored.id,revision:stored.revision,draft});setStored(saved);setDraft(saved.draft);mergeRecords(saved.sharedRecords||[]);setMessage('Enregistré.');}catch(e){setMessage(errText(e));}finally{lock.current=false;setSaving(false);}
  }
  function showPreview(){
   if(!preview&&!activePage.visible){setPage(draft.pages.find(p=>p.visible)!.id);setSelection('');}
@@ -100,7 +106,7 @@ function SiteEditor({space,back,onDirty}:{space:StudioSpace;back:()=>void;onDirt
    </aside>}
    <div className="studio-canvas">
     {preview&&<nav className="studio-preview-tabs">{pageList.map(p=><button className="btn" aria-current={p.id===activePage.id?'page':undefined} key={p.id} onClick={()=>setPage(p.id)}>{p.name}</button>)}</nav>}
-    <Preview draft={draft} modelId={stored.template.id} page={activePage.id} preview={preview} select={choose}/>
+    <Preview draft={draft} modelId={stored.template.id} page={activePage.id} preview={preview} select={choose} sharedRecords={sharedRecords}/>
    </div>
    {!preview&&<aside className="studio-panel studio-config">
     <div className="studio-capsule" role="group" aria-label="AI + ME"><button type="button" aria-pressed={panel==='ai'} onClick={()=>setPanel('ai')}><Sparkles size={16}/>AI</button><button type="button" aria-pressed={panel==='me'} onClick={()=>setPanel('me')}><UserRound size={16}/>ME</button></div>
@@ -112,10 +118,15 @@ function SiteEditor({space,back,onDirty}:{space:StudioSpace;back:()=>void;onDirt
      <label>Présentation<textarea value={draft.intro} maxLength={3000} rows={4} onChange={e=>patch({intro:e.target.value})}/></label>
      <label>Accent <input type="color" value={draft.accent} onChange={e=>patch({accent:e.target.value})}/></label>
      <label className="studio-check"><input type="checkbox" checked={draft.cover} onChange={e=>patch({cover:e.target.checked})}/>Couverture du modèle (aperçu privé)</label>
+     <h2>Fonctionnalités événementielles</h2>
+     <label>Événement lié<select value={draft.linkedEventId||''} onChange={e=>patch({linkedEventId:e.target.value})}><option value="">Aucun événement</option>{draft.linkedEventId&&!linkedEvent&&<option value={draft.linkedEventId}>Événement indisponible</option>}{plans.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></label>
+     {linkedEvent&&<div className="studio-linked-modules">{eventCapabilities.map(cap=><button key={cap.id} type="button" className="btn" onClick={()=>visit(linkedEvent.id,cap.tab)}>{cap.label==='Studio'?'Mini-site événement':cap.label}</button>)}</div>}
+     <p className="studio-muted">Ouvrez les outils existants de cet événement, sans recopier ses invités, son agenda ni son budget dans le site.</p>
      <h2>Mes contenus</h2>
      <label>Collection<select value={collection} onChange={e=>setCollection(e.target.value)}>{Object.entries(collectionLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
      <RecordList draft={draft} source={collection} change={rows=>patch({collections:{...draft.collections,[collection]:rows}})}/>
-     <p className="studio-muted">Les rubriques liées à une collection réutilisent les mêmes contenus dans cet espace.</p>
+     <p className="studio-muted">Les contenus ci-dessus appartiennent uniquement à ce site.</p>
+     <SharedPicker key={collection} source={collection} ids={draft.sharedCollections?.[collection]||[]} records={sharedRecords} canAdd={linkedIds(draft).length<80} onLoaded={mergeRecords} onChange={ids=>patch({sharedCollections:{...draft.sharedCollections,[collection]:ids}})}/>
     </>:<>
      <h2>{block?'Rubrique':'Page'}</h2>
      {block?<><label>Titre<input value={block.heading} maxLength={100} onChange={e=>edit(block.id,{heading:e.target.value})}/></label><label>Texte<textarea rows={4} maxLength={3000} value={block.body} onChange={e=>edit(block.id,{body:e.target.value})}/></label><label className="studio-check"><input type="checkbox" checked={block.visible} onChange={e=>edit(block.id,{visible:e.target.checked})}/>Visible dans l'aperçu</label>
@@ -130,7 +141,7 @@ function SiteEditor({space,back,onDirty}:{space:StudioSpace;back:()=>void;onDirt
  </section>;
 }
 
-export default function StudioSite({id,open,back,create,onDirty}:{id:string;open:(id:string)=>void;back:()=>void;create:()=>void;onDirty:(dirty:boolean)=>void}){
+export default function StudioSite({id,open,back,create,onDirty,plans,visit}:{id:string;open:(id:string)=>void;back:()=>void;create:()=>void;onDirty:(dirty:boolean)=>void;plans:Plan[];visit:(id:string,tab:Tab)=>void}){
  const [space,setSpace]=useState<StudioSpace|null>(null);
  const [problem,setProblem]=useState('');
  const [attempt,setAttempt]=useState(0);
@@ -138,5 +149,5 @@ export default function StudioSite({id,open,back,create,onDirty}:{id:string;open
  if(!id)return <section className="office-home"><div className="office-heading"><h1>Mes sites</h1><button className="btn" onClick={back}>Mes espaces</button></div><StudioSpaces open={open} create={create}/></section>;
  if(problem)return <div className="panel studio-notice"><p role="alert">{problem}</p><button className="btn" onClick={()=>{setProblem('');setAttempt(n=>n+1);}}>Réessayer</button><button className="btn" onClick={back}>Mes espaces</button></div>;
  if(!space)return <p role="status">Chargement du Studio…</p>;
- return <SiteEditor space={space} back={back} onDirty={onDirty}/>;
+ return <SiteEditor space={space} back={back} onDirty={onDirty} plans={plans} visit={visit}/>;
 }

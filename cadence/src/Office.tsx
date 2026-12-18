@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import type { Plan, Tab } from './model';
 import { displayDate } from './model';
-import { CalendarDays, UsersRound, Plus, ArrowUpRight, LayoutGrid, Globe } from 'lucide-react';
+import { CalendarDays, UsersRound, Plus, ArrowUpRight, LayoutGrid, Globe, LibraryBig } from 'lucide-react';
 import { IdentityCard } from './Identity';
 import { eventCapabilities } from './capabilities';
 import './office.css';
@@ -19,6 +19,7 @@ export function Office({ plans, navigate, visit, create, openStudio }: { plans: 
         <button className="btn" aria-pressed={section==='activity'} onClick={()=>setSection('activity')}><LayoutGrid size={18}/>Mes événements</button>
         <button className="btn" aria-pressed={section==='sites'} onClick={()=>setSection('sites')}><Globe size={18}/>Mes sites</button>
         <button className="btn" aria-pressed={section==='relations'} onClick={()=>setSection('relations')}><UsersRound size={18}/>Mes relations</button>
+        <button className="btn" onClick={()=>navigate('contenus')}><LibraryBig size={18}/>Mes contenus</button>
         <button className="btn" onClick={()=>navigate('agenda')} disabled={!plans.length}><CalendarDays size={18}/>Mon agenda</button>
       </div>
       <label className="office-search">Rechercher <input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label>

@@ -3,6 +3,7 @@ import { account } from '../server/identity.js';
 import { applyApiHeaders } from '../server/http.js';
 import { createStudioDraft,normalizeStudioDraft,studioTemplate } from '../server/studio-document.js';
 import { randomUUID } from 'node:crypto';
+import { resolveSharedContent } from '../server/shared-content.js';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields='id,template,draft,revision,updated_at';
@@ -22,7 +23,9 @@ export default async function studio(req,res){
    if(id!==undefined){
     if(typeof id!=='string'||!uuid.test(id))return failure(res,400,'Espace non valide.');
     const {data,error}=await table().select(fields).eq('owner_id',owner.id).eq('id',id).maybeSingle();
-    check(error);return data?res.status(200).json(result(data)):failure(res,404,'Espace introuvable.');
+    check(error);if(!data)return failure(res,404,'Espace introuvable.');
+    const shared=await resolveSharedContent(supabase,owner.id,data.draft);
+    return res.status(200).json({...result(data),sharedRecords:shared.records});
    }
    const {data,error}=await table().select('id,template,revision,updated_at,title:draft->>title').eq('owner_id',owner.id).order('updated_at',{ascending:false}).range(0,199);
    check(error);return res.status(200).json((data||[]).map(r=>({id:r.id,template:r.template,revision:r.revision,updated_at:r.updated_at,title:r.title||r.draft?.title||''})));
@@ -44,8 +47,14 @@ export default async function studio(req,res){
    const before=await table().select('id,revision').eq('owner_id',owner.id).eq('id',id).maybeSingle();
    check(before.error);if(!before.data)return failure(res,404,'Espace introuvable.');
    if(before.data.revision!==revision)return failure(res,409,'Une autre fenêtre a enregistré cet espace. Rechargez avant de réessayer.');
+   const shared=await resolveSharedContent(supabase,owner.id,clean);
+   if(!shared.complete)return failure(res,400,'Un contenu lié est introuvable dans votre bibliothèque ou dans cette collection.');
+   if(clean.linkedEventId){
+    const event=await supabase.from('events').select('id').eq('owner_id',owner.id).eq('id',clean.linkedEventId).maybeSingle();
+    check(event.error);if(!event.data)return failure(res,400,'Cet événement ne fait pas partie de votre compte.');
+   }
    const saved=await table().update({draft:clean,revision:revision+1,updated_at:new Date().toISOString()}).eq('owner_id',owner.id).eq('id',id).eq('revision',revision).select(fields).maybeSingle();
-   check(saved.error);return saved.data?res.status(200).json(result(saved.data)):failure(res,409,'Une autre fenêtre a enregistré cet espace. Rechargez avant de réessayer.');
+   check(saved.error);return saved.data?res.status(200).json({...result(saved.data),sharedRecords:shared.records}):failure(res,409,'Une autre fenêtre a enregistré cet espace. Rechargez avant de réessayer.');
   }
   return failure(res,405,'Action non disponible.');
  }catch(error){

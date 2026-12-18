@@ -8,10 +8,11 @@ import events from '../../api/events.js';
 import guests from '../../api/guests.js';
 import music from '../../api/music.js';
 import studio from '../../api/studio.js';
+import contents from '../../api/contents.js';
 import { runtime } from '../../server/runtime.js';
 import { callHandler } from '../../server/worker-adapter.js';
 
-const handlers = { access, day, documents, events, guests, music, studio };
+const handlers = { access, day, documents, events, guests, music, studio, contents };
 const state = { rows: {}, files: new Map(), quota: 'ok', loseUpdate: false, lastUpload: null };
 
 function match(row, filters) {

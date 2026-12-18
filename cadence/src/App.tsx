@@ -39,6 +39,7 @@ import { PublicSite } from './SiteView';
 import type { TemplateSelection } from './OneGallery';
 const OneGallery = lazy(() => import('./OneGallery'));
 const StudioSite = lazy(() => import('./StudioSite'));
+const ContentLibrary = lazy(() => import('./ContentLibrary'));
 const studioIdFromHash=()=> /^#\/?studio\/([0-9a-f-]{36})$/i.exec(location.hash)?.[1]||'';
 
 const publicFormatIds = publicFormats.map((format) => format.id);
@@ -47,7 +48,7 @@ function currentTab(): Tab {
   if (linkKey) return 'planning';
   const key = location.hash.replace(/^#\/?/, '');
   if(key==='studio'||studioIdFromHash())return 'studio';
-  return key === 'modeles' || key === 'bureau' || key === 'agenda' || key === 'budget' || key === 'taches' || key === 'prestataires' || key === 'invites' || key === 'site' || key === 'communication'
+  return key === 'contenus' || key === 'modeles' || key === 'bureau' || key === 'agenda' || key === 'budget' || key === 'taches' || key === 'prestataires' || key === 'invites' || key === 'site' || key === 'communication'
     ? key
     : 'planning';
 }
@@ -343,7 +344,7 @@ function Workspace() {
       <div className="app-shell">
         <Header
           plans={plans}
-          active={tab==='studio'?undefined:plan}
+          active={tab==='studio'||tab==='contenus'?undefined:plan}
           formats={formats}
           select={select}
           navigate={navigate}
@@ -353,7 +354,7 @@ function Workspace() {
           showCommunication={!readOnly}
         />
         <main className="page-limit workspace">
-          {tab === 'modeles' && !readOnly ? <Suspense fallback={<p role="status">Chargement des modèles…</p>}><OneGallery formats={formats} back={()=>navigate('bureau')} choose={chooseTemplate} openStudio={openStudio}/></Suspense> : tab==='studio' && !readOnly ? <Suspense fallback={<p role="status">Chargement du Studio…</p>}><StudioSite key={studioId||'list'} id={studioId} open={openStudio} back={()=>navigate('bureau')} create={()=>navigate('modeles')} onDirty={onStudioDirty}/></Suspense> : tab === 'bureau' && !readOnly ? <Office plans={plans} navigate={navigate} visit={select} openStudio={openStudio} create={() => open({ kind: 'event', action: 'create' })} /> : plan && format ? (
+          {tab === 'modeles' && !readOnly ? <Suspense fallback={<p role="status">Chargement des modèles…</p>}><OneGallery formats={formats} back={()=>navigate('bureau')} choose={chooseTemplate} openStudio={openStudio}/></Suspense> : tab==='studio' && !readOnly ? <Suspense fallback={<p role="status">Chargement du Studio…</p>}><StudioSite key={studioId||'list'} id={studioId} open={openStudio} back={()=>navigate('bureau')} create={()=>navigate('modeles')} onDirty={onStudioDirty} plans={plans} visit={select}/></Suspense> : tab==='contenus' && !readOnly ? <Suspense fallback={<p role="status">Chargement des contenus…</p>}><ContentLibrary back={()=>navigate('bureau')} onDirty={onStudioDirty}/></Suspense> : tab === 'bureau' && !readOnly ? <Office plans={plans} navigate={navigate} visit={select} openStudio={openStudio} create={() => open({ kind: 'event', action: 'create' })} /> : plan && format ? (
             <>
               <Banner
                 plan={plan}

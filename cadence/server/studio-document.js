@@ -1,10 +1,11 @@
 import catalogue from './one-catalogue.js';
 import { eventModel } from './model-templates.js';
+import { contentSources, normalizeSharedLinks } from './shared-content.js';
 
 // Adapter of the ONE document concepts (pages, blocks, collection sources).
 // Source: aimeoneok@933bf8e, src/components/editor/editing.ts and Collections.tsx.
 // No source demo records, publication states, credentials or account store are copied.
-export const collectionLabels = Object.freeze({services:'Services',products:'Produits',projects:'Projets',media:'Médias',resources:'Ressources',events:'Dates',people:'Personnes',places:'Lieux',organizations:'Organisations',needs:'Besoins',documents:'Documents'});
+export const collectionLabels = contentSources;
 export const studioModels = catalogue.models.filter(m=>!eventModel(m.id));
 const byId = new Map(studioModels.map(m=>[m.id,m]));
 const kinds = ['text','collection','programme-preview','dial','territory-grid','discovery'];
@@ -49,6 +50,9 @@ export function normalizeStudioDraft(draft) {
   if(!Array.isArray(records)||records.length>40||!records.every(r=>obj(r)&&safeId(r.id)&&label(r.title,120)&&validText(r.body,1000)&&typeof r.visible==='boolean')||!unique(records))return null;
   clean[k]=records.map(r=>({id:r.id,title:r.title.trim(),body:r.body.trim(),visible:r.visible}));
  }
- const normalized={schema:1,title:draft.title.trim(),subtitle:draft.subtitle.trim(),intro:draft.intro.trim(),cover:draft.cover,accent:draft.accent.toLowerCase(),pages:pages.map(p=>({id:p.id,name:p.name.trim(),visible:p.visible})),sections:sections.map(s=>({id:s.id,page:s.page,kind:s.kind,source:s.source,heading:s.heading.trim(),body:s.body.trim(),visible:s.visible,layout:s.layout})),collections:clean};
+ const shared=draft.sharedCollections===undefined?undefined:normalizeSharedLinks(draft.sharedCollections);
+ if(shared===null)return null;
+ if(draft.linkedEventId!==undefined&&(typeof draft.linkedEventId!=='string'||(draft.linkedEventId!==''&&!/^[A-Za-z0-9_-]{1,80}$/.test(draft.linkedEventId))))return null;
+ const normalized={schema:1,title:draft.title.trim(),subtitle:draft.subtitle.trim(),intro:draft.intro.trim(),cover:draft.cover,accent:draft.accent.toLowerCase(),pages:pages.map(p=>({id:p.id,name:p.name.trim(),visible:p.visible})),sections:sections.map(s=>({id:s.id,page:s.page,kind:s.kind,source:s.source,heading:s.heading.trim(),body:s.body.trim(),visible:s.visible,layout:s.layout})),collections:clean,...(shared===undefined?{}:{sharedCollections:shared}),...(draft.linkedEventId===undefined?{}:{linkedEventId:draft.linkedEventId})};
  return new TextEncoder().encode(JSON.stringify(normalized)).length<=150000 ? normalized:null;
 }

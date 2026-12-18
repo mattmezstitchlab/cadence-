@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { studioModel } from '../server/studio-document.js';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -310,6 +311,38 @@ try {
   check('studio HTTP detects stale revision',studioConflict.status===409);
   const studioAnonymous=await json(studioUrl+'?id='+studioId);
   check('studio HTTP no anonymous document',studioAnonymous.status===401);
+  await json('http://127.0.0.1:8788/setup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({rows:{cadence_studio_spaces:[],cadence_content_library:[],events:[event,{...event,id:'other-event',owner_id:'22222222-2222-4222-8222-222222222222'}]}})});
+  const contentUrl='http://127.0.0.1:8788/api/contents';
+  const record=await json(contentUrl,{method:'POST',headers:auth,body:JSON.stringify({source:'services',title:'Cocktail live',body:'Prestation originale',archived:false,owner_id:'FORGED'})});
+  check('library HTTP creates one owned content record',record.status===201&&record.body.revision===1&&!('owner_id' in record.body),JSON.stringify(record.body));
+  const otherLibrary=await json(contentUrl+'?source=services',{headers:studioOther});
+  check('library HTTP protects contents across accounts',otherLibrary.status===200&&otherLibrary.body.items.length===0);
+  const twoSites=[];
+  for(const name of ['metier-musicien','format-site']){
+    const version=name==='metier-musicien'?'1.1.0':'1.0.0';
+    // Both model versions are from the source catalogue; derive exact version
+    // using the imported catalogue in this test below.
+    const realVersion=studioModel(name)?.version||version;
+    const made=await json(studioUrl,{method:'POST',headers:auth,body:JSON.stringify({template:{id:name,version:realVersion},reuseIdentity:false})});
+    check('library site fixture created '+name,made.status===201,JSON.stringify(made.body));twoSites.push(made.body);
+  }
+  for(const site of twoSites){
+    const attached=await json(studioUrl,{method:'PUT',headers:auth,body:JSON.stringify({id:site.id,revision:1,draft:{...site.draft,sharedCollections:{services:[record.body.id]},linkedEventId:event.id}})});
+    check('site HTTP links a single library ID and an owned native event',attached.status===200&&attached.body.sharedRecords[0]?.id===record.body.id&&attached.body.draft.collections.services.length===0,JSON.stringify(attached.body));
+  }
+  const badLink=await json(studioUrl,{method:'PUT',headers:auth,body:JSON.stringify({id:twoSites[0].id,revision:2,draft:{...twoSites[0].draft,linkedEventId:'other-event'}})});
+  check('site HTTP rejects another account event',badLink.status===400);
+  const revised=await json(contentUrl,{method:'PUT',headers:auth,body:JSON.stringify({...record.body,title:'Cocktail et soirée'})});
+  check('library HTTP edits the single source record',revised.status===200&&revised.body.revision===2);
+  for(const site of twoSites){const latest=await json(studioUrl+'?id='+site.id,{headers:auth});check('shared update appears on reload without new site revision',latest.status===200&&latest.body.revision===2&&latest.body.sharedRecords[0]?.title==='Cocktail et soirée');}
+  const foreign=await json(contentUrl,{method:'PUT',headers:studioOther,body:JSON.stringify({...revised.body,title:'FORGED'})});
+  check('library HTTP cross-account update denied',foreign.status===404);
+  const wrongSource=await json(studioUrl,{method:'PUT',headers:auth,body:JSON.stringify({id:twoSites[1].id,revision:2,draft:{...twoSites[1].draft,sharedCollections:{media:[record.body.id]}}})});
+  check('site HTTP rejects wrong collection',wrongSource.status===400);
+  const archived=await json(contentUrl,{method:'PUT',headers:auth,body:JSON.stringify({...revised.body,archived:true})});
+  check('library HTTP archives without deleting references',archived.status===200&&archived.body.archived);
+  const archivedSite=await json(studioUrl+'?id='+twoSites[0].id,{headers:auth});
+  check('site HTTP receives archive state for private preview',archivedSite.status===200&&archivedSite.body.sharedRecords[0]?.archived===true&&archivedSite.body.draft.sharedCollections.services[0]===record.body.id);
   console.log('upload body', JSON.stringify(debug.body));
 } finally {
   await stop(harness);
