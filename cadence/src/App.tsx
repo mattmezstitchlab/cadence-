@@ -388,6 +388,7 @@ function Workspace() {
           <Editors
             {...control}
             formats={formats}
+            reusableProviders={readOnly ? [] : plans.filter(p => p.id !== plan?.id).flatMap(p => p.providers).filter(p => p.name.trim()).map(p => ({ name: p.name, role: p.role || '', email: p.email || '', phone: p.phone || '', website: p.website || '' }))}
             initialFormatId={initialFormatId}
             modal={modal}
             close={close}
