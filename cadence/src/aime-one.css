@@ -160,3 +160,54 @@
  .simple-topbar .event-trigger .large-trigger{max-width:140px}
  .one-more-filters{flex-basis:100%}
 }
+
+/* One surface, one navigation capsule. */
+.app-shell .identity-panel.identity-onboarding{grid-template-columns:minmax(0,1fr);max-width:640px}
+.identity-onboarding h2{font-size:24px;font-weight:520;letter-spacing:-.03em}
+.identity-onboarding .identity-extra{grid-column:1/-1}
+.identity-extra summary{font-size:13px;color:var(--muted);cursor:pointer;padding:8px 0}
+.identity-extra label{margin-top:10px}
+.app-shell .identity-panel.identity-compact{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;max-width:none}
+.app-shell .identity-compact .identity-card{min-height:0;background:transparent;color:var(--ink);flex-direction:row;align-items:center;justify-content:flex-start;padding:8px;gap:12px;min-width:0}
+.identity-compact .identity-card>svg{flex-shrink:0}
+.identity-compact .identity-card h2{color:var(--ink);font-size:clamp(20px,3vw,26px);margin:2px 0;overflow-wrap:anywhere}
+.identity-compact .identity-card p{color:var(--muted);font-size:12px;margin:2px 0}
+.identity-compact .identity-controls{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:0;max-width:55%}
+.identity-compact .identity-transfer[open]{flex-basis:100%}
+.gallery-filter-options{display:grid;gap:10px;padding:8px}
+.one-more-filters[open] .gallery-filter-options{min-width:min(100%,230px)}
+.blank-event{justify-self:center}
+.one-tool-list{display:grid;gap:4px}
+.one-tool-list button{display:flex;align-items:center;gap:10px;justify-content:flex-start;width:100%;padding:12px 14px;min-height:44px;background:#f4f4f4;text-align:left;border-radius:8px;font-size:15px;color:#111}
+.one-tool-list button:hover{background:#e8e8e8}
+.app-shell .simple-topbar .topbar-inner{display:flex;justify-content:space-between;gap:8px;min-height:58px}
+.app-shell .simple-topbar .brand-part{min-width:0}
+.app-shell .simple-topbar .brand-part>div{min-width:0}
+.compact-banner{margin-bottom:12px;display:flex;gap:12px;align-items:center}
+.compact-banner .banner-copy{gap:4px 12px}
+.compact-banner h1,.compact-banner h1.long{font-size:clamp(20px,3vw,25px);font-weight:520}
+.compact-banner .event-meta{font-size:12px;gap:8px}
+.compact-banner .banner-actions{flex-shrink:0}
+.site-editor .simple-site-modes{justify-content:flex-end;gap:6px;margin:0}
+.site-editor .site-studio-canvas{padding:0;background:transparent;border:0}
+.site-editor .site-editable-section{position:relative}
+.site-editor .site-edit-section,.studio-hero-edit{position:absolute;top:10px;right:10px;z-index:2;display:grid;place-items:center;min-height:36px;min-width:36px;border-radius:8px;background:#fff;color:#111;border:1px solid #ddd;padding:8px;font-size:12px;opacity:.85}
+.site-editor .site-edit-section:hover,.site-editor .site-edit-section:focus-visible,.studio-hero-edit:hover,.studio-hero-edit:focus-visible{opacity:1;outline:2px solid #555}
+.site-editor .site-event-tools{padding:8px 0;border-bottom:1px solid #e4e4e4}
+.site-editor .site-event-tools summary{font-size:14px;cursor:pointer}
+.site-editor .site-event-tools[open]>*:not(summary){margin-top:8px}
+.site-editor .site-studio-settings>label,.site-editor .site-studio-sidebar>label{display:grid;gap:6px}
+.studio-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.studio-private{font-size:13px;color:var(--muted)}
+.studio-status:empty{display:none}
+.studio-hero{position:relative}
+@media(max-width:680px){
+ .app-shell .identity-panel.identity-compact{align-items:flex-start;flex-wrap:wrap;gap:8px}
+ .identity-compact .identity-controls{max-width:100%;justify-content:flex-start;width:100%}
+ .compact-banner .event-meta{flex-wrap:wrap;gap:6px;white-space:normal}
+ .compact-banner .banner-copy{min-width:0}
+ .compact-banner .banner-actions{display:flex;gap:4px}
+ .compact-banner h1,.compact-banner h1.long{white-space:normal;overflow-wrap:anywhere}
+ .one-more-filters{flex-basis:auto}
+ .one-gallery .one-search{min-width:0}
+}

@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
+import { Pencil } from 'lucide-react';
 import './site.css';
 
 export type SiteMoment = { name: string; day: number; start: string; end: string; place: string };
@@ -148,7 +149,12 @@ function musicList(songs: SiteViewData['music']) {
   ));
 }
 
-function DayView({ view }: { view: SiteViewData }) {
+function EditableSection({id,children,onEdit}:{id:string;children:ReactNode;onEdit?:(id:string)=>void}){
+ if(!onEdit||!children)return <>{children}</>;
+ return <div className="site-editable-section"><button type="button" className="site-edit-section" aria-label={'Modifier '+(labels[id]||id)} onClick={()=>onEdit(id)} title={'Modifier '+(labels[id]||id)}><Pencil size={15}/></button>{children}</div>;
+}
+
+function DayView({ view,onEdit }: { view: SiteViewData;onEdit?:(id:string)=>void }) {
   const now = useNow();
   const timezone = view.timezone || 'Europe/Paris';
   const minute = zonedMinutes(now, timezone);
@@ -261,13 +267,13 @@ function DayView({ view }: { view: SiteViewData }) {
         </div>
       </header>
       {view.sections.map((id) => (
-        <Fragment key={id}>{blocks[id] || null}</Fragment>
+        <EditableSection key={id} id={id} onEdit={onEdit}>{blocks[id] || null}</EditableSection>
       ))}
     </>
   );
 }
 
-function AfterView({ view }: { view: SiteViewData }) {
+function AfterView({ view,onEdit }: { view: SiteViewData;onEdit?:(id:string)=>void }) {
   const blocks: Record<string, ReactNode> = {
     thanks: view.thanks ? (
       <section>
@@ -319,7 +325,7 @@ function AfterView({ view }: { view: SiteViewData }) {
         </div>
       </header>
       {view.sections.map((id) => (
-        <Fragment key={id}>{blocks[id] || null}</Fragment>
+        <EditableSection key={id} id={id} onEdit={onEdit}>{blocks[id] || null}</EditableSection>
       ))}
     </>
   );
@@ -329,10 +335,12 @@ export function SiteCanvas({
   view,
   reply,
   preview = false,
+  onEditSection,
 }: {
   view: SiteViewData;
   reply?: (status: 'confirmed' | 'declined') => Promise<void>;
   preview?: boolean;
+  onEditSection?:(id:string)=>void;
 }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -513,11 +521,11 @@ export function SiteCanvas({
   return (
     <article className={`public-site tone-${view.tone} font-${view.titleFont} phase-${phase}`}>
       {phase === 'day' ? (
-        <DayView view={view} />
+        <DayView view={view} onEdit={preview?onEditSection:undefined}/>
       ) : phase === 'after' ? (
-        <AfterView view={view} />
+        <AfterView view={view} onEdit={preview?onEditSection:undefined}/>
       ) : (
-        view.sections.map((id) => <Fragment key={id}>{before[id]}</Fragment>)
+        view.sections.map((id) => <EditableSection key={id} id={id} onEdit={preview?onEditSection:undefined}>{before[id]}</EditableSection>)
       )}
     </article>
   );

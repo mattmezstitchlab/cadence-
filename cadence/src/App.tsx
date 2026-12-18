@@ -373,13 +373,14 @@ function Workspace() {
           showCommunication={!readOnly}
         />
         <main className="page-limit workspace">
-          {tab === 'modeles' && !readOnly ? <Suspense fallback={<p role="status">Chargement des modèles…</p>}><OneGallery key={creationKind} initialIntent={creationKind} formats={formats} choose={chooseTemplate} openStudio={openStudio}/></Suspense> : tab==='studio' && !readOnly ? <Suspense fallback={<p role="status">Chargement du Studio…</p>}><StudioSite key={studioId||'list'} id={studioId} index={spaceIndex} openSpace={openSpace} back={()=>navigate('bureau')} create={()=>discover('site')} onDirty={onStudioDirty} plans={plans} visit={select}/></Suspense> : tab==='contenus' && !readOnly ? <Suspense fallback={<p role="status">Chargement des contenus…</p>}><ContentLibrary back={()=>navigate('bureau')} onDirty={onStudioDirty}/></Suspense> : tab === 'bureau' && !readOnly ? <Office plans={plans} index={spaceIndex} visit={select} openSpace={openSpace} discover={discover}/> : plan && format ? (
+          {tab === 'modeles' && !readOnly ? <Suspense fallback={<p role="status">Chargement des modèles…</p>}><OneGallery key={creationKind} initialIntent={creationKind} formats={formats} choose={chooseTemplate} openStudio={openStudio} createBlank={()=>open({kind:'event',action:'create'})}/></Suspense> : tab==='studio' && !readOnly ? <Suspense fallback={<p role="status">Chargement du Studio…</p>}><StudioSite key={studioId||'list'} id={studioId} index={spaceIndex} openSpace={openSpace} back={()=>navigate('bureau')} create={()=>discover('site')} onDirty={onStudioDirty} plans={plans} visit={select}/></Suspense> : tab==='contenus' && !readOnly ? <Suspense fallback={<p role="status">Chargement des contenus…</p>}><ContentLibrary back={()=>navigate('bureau')} onDirty={onStudioDirty}/></Suspense> : tab === 'bureau' && !readOnly ? <Office plans={plans} index={spaceIndex} visit={select} openSpace={openSpace} discover={discover}/> : plan && format ? (
             <>
               <Banner
                 plan={plan}
                 format={format}
                 open={open}
                 readOnly={readOnly}
+                compact={!readOnly}
                 offline={!readOnly && <OfflineButton plan={plan} />}
               />
               {tab === 'agenda' && !readOnly && <Agenda plans={plans} visit={(id, n) => { select(id, 'planning'); setDay(n); }} />}
@@ -415,7 +416,7 @@ function Workspace() {
               {tab === 'budget' && !readOnly && <Budget {...control} />}
               {tab === 'taches' && <Tasks {...control} />}
               {tab === 'site' && !readOnly && (
-                <Minisite key={plan.id} plan={plan} format={format} commit={commit} saving={saving} />
+                <Minisite key={plan.id} plan={plan} format={format} commit={commit} saving={saving} navigate={navigate} />
               )}
               {tab === 'communication' && !readOnly && <SupportRequest plan={plan} />}
             </>
@@ -430,7 +431,7 @@ function Workspace() {
             </section>
           )}
         </main>
-        {!readOnly&&!(tab==='studio'&&studioId)&&!(tab==='site'&&plan)&&!modal&&<WorkspaceDock key={tab} navigate={navigate} create={()=>open({kind:'event',action:'create'})} hasEvent={!!eventContext} hasEvents={plans.length>0} discover={discover}/>}
+        {!readOnly&&!(tab==='studio'&&studioId)&&!(tab==='site'&&plan)&&!modal&&<WorkspaceDock key={tab} tab={tab} navigate={navigate} hasEvent={!!eventContext} hasEvents={plans.length>0} discover={discover}/>}
         {modal && (plan || modal.kind === 'help' || (modal.kind === 'event' && modal.action === 'create')) && (
           <Editors
             {...control}

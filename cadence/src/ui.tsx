@@ -672,11 +672,9 @@ export function Header({
             </>
           )}
         </div>
-        {active && !readOnly && (
+        {active && !readOnly && !spaces && (
           <nav className="nav-tabs" aria-label="Sections">
-            {spaces?group('Travailler', CalendarDays, [
-              ['site','Studio',Globe],['agenda','Agenda',CalendarDays],['planning','Planning',CalendarDays],['taches','Tâches',ListChecks],['invites','Invités',UserRoundCheck],['prestataires','Prestataires',UsersRound],['budget','Budget',Wallet],...(showCommunication?[['communication','Communication',Printer] as [Tab,string,LucideIcon]]:[])
-            ]):<>{nav('site', 'Studio', Globe)}
+            {nav('site', 'Studio', Globe)}
             {group('Organiser', CalendarDays, [
               ['bureau', 'Mon bureau', CalendarDays],
               ['agenda', 'Mon agenda', CalendarDays],
@@ -688,19 +686,19 @@ export function Header({
               ['prestataires', 'Prestataires', UsersRound],
             ])}
             {nav('budget', 'Budget', Wallet)}
-            {showCommunication && nav('communication', 'Communication', Printer)}</>}
+            {showCommunication && nav('communication', 'Communication', Printer)}
           </nav>
         )}
         <div className="header-actions">
           {!spaces&&<a className="btn subtle" href="/#accueil">
             Accueil
           </a>}
-          {!readOnly && (
+          {!readOnly && !spaces && (
             <IconButton label="Guide de la grille" className="help-button" onClick={() => open({ kind: 'help' })}>
               <CircleHelp size={20} />
             </IconButton>
           )}
-          {!readOnly && (
+          {!readOnly && !spaces && (
             <IconButton label="Compte" onClick={() => window.location.assign('/?compte')}>
               <UserRound size={20} />
             </IconButton>
@@ -723,12 +721,18 @@ export function Header({
               </button>
             </>
           )}
-          {active && !readOnly && (
+          {active && !readOnly && !spaces && (
             <button className="btn share-btn" aria-label="Partager" onClick={() => open({ kind: 'share' })}>
               <Share2 size={16} />
               <span>Partager</span>
             </button>
           )}
+          {spaces&&!readOnly&&<Popover label="Compte et options" className="icon-btn" panel="right" trigger={<MoreHorizontal size={22}/>}>{close=><>
+            <button className="menu-item" onClick={()=>{close();window.location.assign('/?compte');}}><UserRound size={18}/>Compte</button>
+            {active&&<button className="menu-item" onClick={()=>{close();open({kind:'share'});}}><Share2 size={18}/>Partager le planning</button>}
+            <button className="menu-item" onClick={()=>{close();open({kind:'help'});}}><CircleHelp size={18}/>Guide de la grille</button>
+            <a className="menu-item" href="/#accueil">Accueil</a>
+          </>}</Popover>}
           {readOnly && (
             <>
               <span className="muted text-sm hidden sm:block">Planning partagé · Lecture seule</span>
@@ -749,13 +753,14 @@ export function Banner({
   open,
   readOnly,
   offline,
-}: Pick<Controls, 'plan' | 'open' | 'readOnly'> & { format: Format; offline?: ReactNode }) {
+  compact=false,
+}: Pick<Controls, 'plan' | 'open' | 'readOnly'> & { format: Format; offline?: ReactNode;compact?:boolean }) {
   const left = dayDiff(today(), plan.date);
   return (
-    <section className={'banner cover-' + format.id} aria-labelledby="event-title">
-      <img className="cover-img" alt="" src={format.cover} fetchPriority="high" />
+    <section className={'banner cover-' + format.id+(compact?' compact-banner':'')} aria-labelledby="event-title">
+      {!compact&&<img className="cover-img" alt="" src={format.cover} fetchPriority="high" />}
       <div className="banner-copy">
-        <div className="banner-eyebrow">
+        {!compact&&<div className="banner-eyebrow">
           <SymbolIcon name={format.icon} size={19} />
           <span>{format.name}</span>
           {left >= 0 && (
@@ -764,7 +769,7 @@ export function Banner({
               {left ? `J-${left}` : 'Jour J'}
             </>
           )}
-        </div>
+        </div>}
         <h1 id="event-title" className={plan.title.length > 25 ? 'long' : ''} title={plan.title}>
           {plan.title}
         </h1>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, LayoutGrid, List, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Eye, EyeOff, LayoutGrid, List, Plus, Save, Trash2 } from 'lucide-react';
 import { collectionLabels, studioModel, type StudioDraft, type StudioRecord, type StudioSection, type StudioSpace } from '../server/studio-document.js';
 import { errText, request, type Plan, type Tab } from './model';
 import { collectionView, linkedIds, type ContentRecord } from '../server/shared-content.js';
@@ -14,13 +14,13 @@ import { readAccountIdentity } from './identity-account';
 import type { Identity } from './identity';
 
 const uid=()=>crypto.randomUUID();
-function Preview({draft,modelId,page,preview,select,sharedRecords}:{draft:StudioDraft;modelId:string;page:string;preview:boolean;select:(id:string)=>void;sharedRecords:ContentRecord[]}){
+function Preview({draft,modelId,page,preview,select,selectHero,sharedRecords}:{selectHero:()=>void;draft:StudioDraft;modelId:string;page:string;preview:boolean;select:(id:string)=>void;sharedRecords:ContentRecord[]}){
  const model=studioModel(modelId);
  const current=draft.pages.find(p=>p.id===page);
  const blocks=draft.sections.filter(s=>s.page===page&&(preview?s.visible:true));
  return <div className="studio-preview" style={{'--studio-accent':draft.accent} as CSSProperties}>
   <header className="studio-preview-nav"><strong>{draft.title}</strong><span>{current?.name}</span></header>
-  {page===draft.pages[0]?.id&&<div className={'studio-hero'+(draft.cover&&model?' has-cover':'')} style={draft.cover&&model?{backgroundImage:'linear-gradient(0deg,#0009,#0002),url("'+model.cover+'")'}:undefined}><div><h1>{draft.title}</h1>{draft.subtitle&&<p>{draft.subtitle}</p>}{draft.intro&&<p>{draft.intro}</p>}</div></div>}
+  {page===draft.pages[0]?.id&&<div className={'studio-hero'+(draft.cover&&model?' has-cover':'')} style={draft.cover&&model?{backgroundImage:'linear-gradient(0deg,#0009,#0002),url("'+model.cover+'")'}:undefined}><div>{!preview&&<button type="button" className="studio-hero-edit" onClick={selectHero} aria-label="Modifier la couverture">Modifier</button>}<h1>{draft.title}</h1>{draft.subtitle&&<p>{draft.subtitle}</p>}{draft.intro&&<p>{draft.intro}</p>}</div></div>}
   {blocks.map(s=>{
    const records=collectionView(draft,s.source,sharedRecords);
    if(preview&&!s.body&&!records.length)return null;
@@ -47,7 +47,7 @@ function RecordList({draft,source,change}:{draft:StudioDraft;source:string;chang
  </div>;
 }
 
-function SiteEditor({space,back,onDirty,plans,visit}:{space:StudioSpace;back:()=>void;onDirty:(dirty:boolean)=>void;plans:Plan[];visit:(id:string,tab:Tab)=>void}){
+function SiteEditor({space,onDirty,plans,visit}:{space:StudioSpace;onDirty:(dirty:boolean)=>void;plans:Plan[];visit:(id:string,tab:Tab)=>void}){
  const [stored,setStored]=useState(space);
  const [draft,setDraft]=useState(space.draft);
  const [sharedRecords,setSharedRecords]=useState<ContentRecord[]>(space.sharedRecords||[]);
@@ -109,16 +109,15 @@ function SiteEditor({space,back,onDirty,plans,visit}:{space:StudioSpace;back:()=
  const pageList=preview?draft.pages.filter(p=>p.visible):draft.pages;
  return <section className="studio-site">
   <div className="studio-top">
-   <button className="btn" onClick={back}><ArrowLeft size={17}/>Mes espaces</button>
-   <div><h1>{draft.title}</h1><p>Secret</p></div>
+   <h1 className="studio-visually-hidden">{draft.title}</h1><span className="studio-private">Secret</span>
    {!preview&&<select className="studio-page-select" aria-label="Page" value={activePage.id} onChange={e=>{setPage(e.target.value);setSelection('');}}>{draft.pages.map(p=><option key={p.id} value={p.id}>{p.name}{p.visible?'':' (masquée)'}</option>)}</select>}
    <div className="studio-actions"><button className="btn" onClick={showPreview}>{preview?<EyeOff size={17}/>:<Eye size={17}/>} {preview?'Modifier':'Aperçu'}</button><button className="btn primary" disabled={!dirty||saving} onClick={()=>void save()}><Save size={17}/>{saving?'Enregistrement…':'Enregistrer'}</button></div>
   </div>
-  <div className="studio-status" role="status">{message|| (dirty?'Modifications non enregistrées':'Brouillon privé · Version '+stored.revision)}</div>
+  <div className="studio-status" role="status">{message|| (dirty?'Modifications non enregistrées':'')}</div>
   <div className={'studio-layout'+(preview?' is-preview':'')}>
    <div className="studio-canvas">
     {preview&&<nav className="studio-preview-tabs">{pageList.map(p=><button className="btn" aria-current={p.id===activePage.id?'page':undefined} key={p.id} onClick={()=>setPage(p.id)}>{p.name}</button>)}</nav>}
-    <Preview draft={draft} modelId={stored.template.id} page={activePage.id} preview={preview} select={choose} sharedRecords={sharedRecords}/>
+    <Preview draft={draft} modelId={stored.template.id} page={activePage.id} preview={preview} select={choose} selectHero={()=>setPanel('me')} sharedRecords={sharedRecords}/>
    </div>
   </div>
    {!preview&&<OneDock zone={panel} onSelect={setPanel} titles={{ai:'Modifier',plus:'Ajouter',me:'Mon espace'}}>
@@ -163,5 +162,5 @@ export default function StudioSite({id,index,openSpace,back,create,onDirty,plans
  if(!id)return <section className="office-home"><div className="office-heading"><h1>Mes sites</h1><button className="btn" onClick={back}>Mes espaces</button></div><StudioSpaces index={index} open={openSpace} create={create} visit={visit}/></section>;
  if(problem)return <div className="panel studio-notice"><p role="alert">{problem}</p><button className="btn" onClick={()=>{setProblem('');setAttempt(n=>n+1);}}>Réessayer</button><button className="btn" onClick={back}>Mes espaces</button></div>;
  if(!space)return <p role="status">Chargement du Studio…</p>;
- return <SiteEditor space={space} back={back} onDirty={onDirty} plans={plans} visit={visit}/>;
+ return <SiteEditor space={space} onDirty={onDirty} plans={plans} visit={visit}/>;
 }

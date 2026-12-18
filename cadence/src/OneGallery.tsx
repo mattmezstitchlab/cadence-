@@ -60,7 +60,7 @@ function ModelDetail({model,card,formats,close,choose,openStudio}:{model:OneMode
   </Dialog>;
 }
 
-export default function OneGallery({formats,choose,openStudio,initialIntent}:{initialIntent:Intent;formats:Format[];choose:(selection:TemplateSelection)=>void;openStudio:(id:string)=>void}) {
+export default function OneGallery({formats,choose,openStudio,initialIntent,createBlank}:{createBlank:()=>void;initialIntent:Intent;formats:Format[];choose:(selection:TemplateSelection)=>void;openStudio:(id:string)=>void}) {
   const [card,setCard]=useState<Identity|null>(null);
   const [loaded,setLoaded]=useState(false);
   const [intent,setIntent]=useState<Intent>(initialIntent);
@@ -76,11 +76,11 @@ export default function OneGallery({formats,choose,openStudio,initialIntent}:{in
   const models=useMemo(()=>modelSearch(catalogue.models,intent,universe,query,card?.activity||''),[intent,universe,query,card?.activity]);
   const counts=useMemo(()=>new Map(catalogue.universes.map(u=>[u.id,modelSearch(catalogue.models,intent,u.id,query,'').length])),[intent,query]);
   return <section className="one-gallery">
-    <div className="one-gallery-heading"><h1>Que souhaite-t-on créer ?</h1><p>{card?.name? 'Les aperçus reprennent votre carte, '+card.name+'.' : loaded?'Choisissez une composition. Créez votre carte dans Mes espaces pour personnaliser les aperçus.':'Chargement de votre carte…'}</p></div>
+    <div className="one-gallery-heading"><h1>On crée quoi ?</h1>{!loaded&&<p role="status">Ouverture des modèles…</p>}</div>
     <div className="one-filter">
       <label className="one-search"><Search size={18}/><input aria-label="Rechercher un modèle" type="search" placeholder="Rechercher une activité, un modèle…" value={query} onChange={e=>{setQuery(e.target.value);setLimit(pageSize);}}/></label>
-      <label className="one-universe"><span>Type</span><select value={intent} onChange={e=>{setIntent(e.target.value as Intent);setUniverse('');setLimit(pageSize);}}>{intents.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>
-      <details className="one-more-filters"><summary>Univers</summary><label className="one-universe"><select aria-label="Univers" value={universe} onChange={e=>{setUniverse(e.target.value);setLimit(pageSize);}}><option value="">Tous les univers</option>{catalogue.universes.map(u=><option key={u.id} value={u.id} disabled={!counts.get(u.id)}>{u.name}</option>)}</select></label></details>
+      <details className="one-more-filters"><summary>Filtrer{intent!=='all'||universe?' · actif':''}</summary><div className="gallery-filter-options"><label className="one-universe"><span>Type</span><select value={intent} onChange={e=>{setIntent(e.target.value as Intent);setUniverse('');setLimit(pageSize);}}>{intents.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label>
+      <label className="one-universe"><span>Univers</span><select aria-label="Univers" value={universe} onChange={e=>{setUniverse(e.target.value);setLimit(pageSize);}}><option value="">Tous les univers</option>{catalogue.universes.map(u=><option key={u.id} value={u.id} disabled={!counts.get(u.id)}>{u.name}</option>)}</select></label></div></details>
     </div>
     {models.length?<div className="one-grid">{models.slice(0,limit).map(m=>
       <button className="one-model-card" type="button" key={m.id} onClick={()=>setSelected(m)} aria-label={'Voir '+m.name}>
@@ -88,6 +88,7 @@ export default function OneGallery({formats,choose,openStudio,initialIntent}:{in
         <div className="one-card-meta"><div><strong>{m.name}</strong><p>{universeLabel(m.universe)}</p></div><ArrowUpRight size={18}/></div>
       </button>)}</div>:<div className="panel one-empty">Aucun modèle correspondant. <button className="btn" onClick={()=>{setQuery('');setUniverse('');setIntent('all');setLimit(pageSize);}}>Afficher tous les modèles</button></div>}
     {limit<models.length&&<button className="btn one-more" onClick={()=>setLimit(n=>n+pageSize)}>Afficher {Math.min(pageSize,models.length-limit)} autres modèles</button>}
+    <button className="btn subtle blank-event" onClick={createBlank}>Créer un événement sans modèle</button>
     {selected&&<ModelDetail key={selected.id} model={selected} card={card} formats={formats} openStudio={openStudio} close={()=>setSelected(null)} choose={selection=>{setSelected(null);choose(selection);}}/>}
   </section>;
 }
