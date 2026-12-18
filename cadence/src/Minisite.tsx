@@ -1,3 +1,4 @@
+import { OneDock } from './OneDock';
 import { useEffect, useRef, useState } from 'react';
 import type { Format, Plan } from './model';
 import { request } from './model';
@@ -236,42 +237,21 @@ export function Minisite({
           <span className="form-note">Aperçu indépendant de la date. L’identité et le lien invité restent communs.</span>
         </div>
       )}
-      {mode === 'edit' && advanced && (
-        <div className="site-live">
-          <label>
-            Affichage invité
-            <select
-              value={site.live}
-              onChange={(event) => setSite({ ...site, live: event.target.value as SiteConfig['live'] })}
-            >
-              <option value="auto">Automatique, selon la date</option>
-              <option value="before">Toujours Avant</option>
-              <option value="day">Toujours Jour J</option>
-              <option value="after">Toujours Après</option>
-            </select>
-          </label>
-          <label>
-            Fuseau horaire
-            <select value={site.timezone} onChange={(event) => setSite({ ...site, timezone: event.target.value })}>
-              {timeZones.map(([zone, label]) => (
-                <option key={zone} value={zone}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+      {mode === 'edit' && (
+        <div className="site-studio site-tools-none">
+          <div className="site-studio-canvas">
+            <div className="site-modes"><button type="button" aria-pressed={frame === "desktop"} onClick={() => setFrame("desktop")}>Ordinateur</button><button type="button" aria-pressed={frame === "mobile"} onClick={() => setFrame("mobile")}>Mobile</button></div>
+            <div className={`site-frame ${frame}`}>{view && <SiteCanvas view={view} preview />}</div>
+          </div>
         </div>
       )}
       {mode === 'edit' && (
-        <div className="site-modes" aria-label="Outils de personnalisation">
-          <button type="button" aria-pressed={tools === 'sections'} onClick={() => setTools(tools === 'sections' ? 'none' : 'sections')}>Sections</button>
-          <button type="button" aria-pressed={tools === 'settings'} onClick={() => setTools(tools === 'settings' ? 'none' : 'settings')}>Personnaliser</button>
-          <button type="button" aria-pressed={advanced} onClick={() => setAdvanced(!advanced)}>Réglages avancés</button>
-        </div>
-      )}
-      {mode === 'edit' && (
-        <div className={`site-studio site-tools-${tools}`}>
-          <aside className="site-studio-sidebar" aria-label="Sections du mini-site">
+        <OneDock zone={tools==='sections'?'plus':tools==='settings'?(selected==='all'?'me':'ai'):null} onSelect={zone=>{
+          if(!zone){setTools('none');return;}
+          if(zone==='plus'){setTools('sections');return;}
+          setSelected(zone==='me'?'all':selected==='all'?(rows[0]?.id||'story'):selected);setTools('settings');
+        }} titles={{ai:'Modifier la rubrique',plus:'Rubriques',me:'Personnalisation'}}>
+          {tools==='sections'?          <aside className="site-studio-sidebar" aria-label="Sections du mini-site">
           <h3>Sections</h3>
           <div className="site-sections">
             {rows.map((section, index) => (
@@ -300,14 +280,35 @@ export function Minisite({
               </div>
             ))}
           </div>
-          </aside>
-          <div className="site-studio-canvas">
-            <div className="site-modes"><button type="button" aria-pressed={frame === "desktop"} onClick={() => setFrame("desktop")}>Ordinateur</button><button type="button" aria-pressed={frame === "mobile"} onClick={() => setFrame("mobile")}>Mobile</button></div>
-            <div className={`site-frame ${frame}`}>{view && <SiteCanvas view={view} preview />}</div>
-          </div>
-          <div className="site-edit site-studio-settings">
+          </aside> :           <div className="site-edit site-studio-settings">
           <h3>{names[selected] || "Personnalisation"}</h3>
-          <button type="button" className="btn" onClick={() => setSelected("all")}>Tous les paramètres</button>
+          <div className="site-modes"><button type="button" className="btn" onClick={() => setSelected("all")}>Tous les paramètres</button><button type="button" className="btn" aria-pressed={advanced} onClick={() => setAdvanced(!advanced)}>Réglages avancés</button></div>
+          {advanced && (
+        <div className="site-live">
+          <label>
+            Affichage invité
+            <select
+              value={site.live}
+              onChange={(event) => setSite({ ...site, live: event.target.value as SiteConfig['live'] })}
+            >
+              <option value="auto">Automatique, selon la date</option>
+              <option value="before">Toujours Avant</option>
+              <option value="day">Toujours Jour J</option>
+              <option value="after">Toujours Après</option>
+            </select>
+          </label>
+          <label>
+            Fuseau horaire
+            <select value={site.timezone} onChange={(event) => setSite({ ...site, timezone: event.target.value })}>
+              {timeZones.map(([zone, label]) => (
+                <option key={zone} value={zone}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
           <div className="site-context-fields">
           <div className="site-context-group" hidden={selected !== "program" && selected !== "all"}>
           <details className="site-studio-moments"><summary>Moments visibles dans le programme</summary>
@@ -357,7 +358,7 @@ export function Minisite({
               onChange={(event) => setSite({ ...site, titleFont: event.target.value as SiteConfig['titleFont'] })}
             >
               <option value="serif">Playfair Display</option>
-              <option value="sans">DM Sans</option>
+              <option value="sans">Outfit</option>
             </select>
           </label>
           <label>
@@ -532,7 +533,7 @@ export function Minisite({
               onChange={(event) => setSite({ ...site, titleFont: event.target.value as SiteConfig['titleFont'] })}
             >
               <option value="serif">Playfair Display</option>
-              <option value="sans">DM Sans</option>
+              <option value="sans">Outfit</option>
             </select>
           </label>
           <label>
@@ -551,8 +552,8 @@ export function Minisite({
             Le titre, la date, le lieu, le programme, les prestataires autorisés et les réponses proviennent de
             l’événement. Les montants, contrats et coordonnées privées ne sont pas publiés.
           </p>
-          </div>
-        </div>
+          </div>}
+        </OneDock>
       )}
       {mode === 'preview' && (
         <dialog ref={previewDialog} aria-label="Aperçu invité" onCancel={(event) => { event.preventDefault(); setMode('edit'); }} style={{ position: 'fixed', inset: 0, width: '100%', maxWidth: 'none', height: '100%', maxHeight: 'none', margin: 0, padding: 0, border: 0, background: '#f5f5f5', color: '#171717', overflow: 'auto' }}>

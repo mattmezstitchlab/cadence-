@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, Globe, LayoutGrid, List, Plus, Save, Sparkles, Trash2, UserRound } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Eye, EyeOff, Globe, LayoutGrid, List, Plus, Save, Trash2 } from 'lucide-react';
 import { collectionLabels, studioModel, type StudioDraft, type StudioRecord, type StudioSection, type StudioSpace } from '../server/studio-document.js';
 import { errText, request, type Plan, type Tab } from './model';
 import { collectionView, linkedIds, type ContentRecord } from '../server/shared-content.js';
 import { SharedPicker } from './ContentLibrary';
 import { eventCapabilities } from './capabilities';
+import { OneDock, type DockZone } from './OneDock';
 import './studio-site.css';
 
 import StudioSpaces from './StudioSpaces';
@@ -50,7 +51,7 @@ function SiteEditor({space,back,onDirty,plans,visit}:{space:StudioSpace;back:()=
  const mergeRecords=useCallback((items:ContentRecord[])=>setSharedRecords(prev=>{const map=new Map(prev.map(r=>[r.id,r]));for(const r of items){const old=map.get(r.id);if(!old||r.revision>=old.revision)map.set(r.id,r);}return [...map.values()];}),[]);
  const [page,setPage]=useState(space.draft.pages[0].id);
  const [selection,setSelection]=useState('');
- const [panel,setPanel]=useState<'me'|'ai'>('me');
+ const [panel,setPanel]=useState<DockZone|null>(null);
  const [preview,setPreview]=useState(false);
  const [collection,setCollection]=useState('services');
  const [message,setMessage]=useState('');
@@ -85,6 +86,7 @@ function SiteEditor({space,back,onDirty,plans,visit}:{space:StudioSpace;back:()=
  }
  function showPreview(){
   if(!preview&&!activePage.visible){setPage(draft.pages.find(p=>p.visible)!.id);setSelection('');}
+  setPanel(null);
   setPreview(x=>!x);
  }
  const pageList=preview?draft.pages.filter(p=>p.visible):draft.pages;
@@ -108,8 +110,9 @@ function SiteEditor({space,back,onDirty,plans,visit}:{space:StudioSpace;back:()=
     {preview&&<nav className="studio-preview-tabs">{pageList.map(p=><button className="btn" aria-current={p.id===activePage.id?'page':undefined} key={p.id} onClick={()=>setPage(p.id)}>{p.name}</button>)}</nav>}
     <Preview draft={draft} modelId={stored.template.id} page={activePage.id} preview={preview} select={choose} sharedRecords={sharedRecords}/>
    </div>
-   {!preview&&<aside className="studio-panel studio-config">
-    <div className="studio-capsule" role="group" aria-label="AI + ME"><button type="button" aria-pressed={panel==='ai'} onClick={()=>setPanel('ai')}><Sparkles size={16}/>AI</button><button type="button" aria-pressed={panel==='me'} onClick={()=>setPanel('me')}><UserRound size={16}/>ME</button></div>
+  </div>
+   {!preview&&<OneDock zone={panel} onSelect={setPanel} titles={{ai:'Modifier',plus:'Ajouter',me:'Mon espace'}}>
+    {panel==='plus'?<div className="studio-fields"><button className="btn" disabled={draft.sections.length>=72||saving} onClick={()=>add()}><Plus size={16}/>Texte</button><label>Collection<select value={collection} onChange={e=>setCollection(e.target.value)}>{Object.entries(collectionLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><button className="btn" disabled={draft.sections.length>=72||saving} onClick={()=>add(collection)}><Plus size={16}/>Rubrique de collection</button></div>:
     <fieldset disabled={saving} className="studio-fields">
     {panel==='me'?<>
      <h2>Mon espace</h2>
@@ -135,9 +138,8 @@ function SiteEditor({space,back,onDirty,plans,visit}:{space:StudioSpace;back:()=
       <h2>Ajouter</h2><button className="btn" disabled={draft.sections.length>=72} onClick={()=>add()}><Plus size={16}/>Texte</button><label>Collection<select value={collection} onChange={e=>setCollection(e.target.value)}>{Object.entries(collectionLabels).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><button className="btn" disabled={draft.sections.length>=72} onClick={()=>add(collection)}><Plus size={16}/>Rubrique de collection</button>
       <details><summary>Fonctionnalités du modèle</summary>{model?.instruments.map(i=><p key={i.id} className="studio-muted">{i.id==='collections'?<><Check size={14}/> Collections</>:i.id+' · non activé ici'}</p>)}</details>
     </>}
-    </fieldset>
-   </aside>}
-  </div>
+    </fieldset>}
+   </OneDock>}
  </section>;
 }
 

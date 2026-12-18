@@ -18,7 +18,7 @@ export function IdentityCard() {
     let live=true;
     readAccountIdentity().then(({owner,card})=>{
       if(!live) return;
-      setOwner(owner); setCard(card); setFields(card || emptyIdentity); setEditing(!card);
+      setOwner(owner); setCard(card); setFields(card || emptyIdentity); setEditing(false);
     }).catch((e:unknown)=>{if(live) setProblem(e instanceof Error ? e.message : 'Carte indisponible.');})
       .finally(()=>{if(live) setLoading(false);});
     return ()=>{live=false;};
@@ -51,7 +51,7 @@ export function IdentityCard() {
     <div className="identity-card">
       <CreditCard size={24} aria-hidden="true"/>
       <div>
-        <p>Ma carte</p>
+        <p>Carte universelle</p>
         <h2>{card?.name || 'Votre identité'}</h2>
         {card?.activity && <p>{card.activity}{card.city ? ' · '+card.city : ''}</p>}
         {!card?.activity && card?.city && <p>{card.city}</p>}
@@ -70,8 +70,8 @@ export function IdentityCard() {
             </label>)}
           </div>
           <div className="identity-actions"><button className="btn primary" disabled={busy}>Enregistrer ma carte</button>
-          {card && <button className="btn" type="button" disabled={busy} onClick={()=>{setFields(card);setImportId(undefined);setEditing(false);setProblem('');setNotice('');}}>Annuler</button>}</div>
-        </form> : <button className="btn" onClick={()=>setEditing(true)}><Pencil size={16}/>Modifier ma carte</button>}
+          <button className="btn" type="button" disabled={busy} onClick={()=>{setFields(card||emptyIdentity);setImportId(undefined);setEditing(false);setProblem('');setNotice('');}}>Annuler</button></div>
+        </form> : <button className="btn" onClick={()=>setEditing(true)}><Pencil size={16}/>{card?'Modifier ma carte':'Créer ma carte'}</button>}
         <div className="identity-actions">
           <input ref={fileInput} hidden type="file" accept=".json,application/json" onChange={e=>{void importCard(e.target.files?.[0]);e.target.value='';}} />
           <button className="btn" disabled={busy} onClick={()=>fileInput.current?.click()}><Upload size={16}/>Importer ma carte publique AIME</button>

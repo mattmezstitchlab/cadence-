@@ -25,6 +25,7 @@ import { browserAuth } from './session';
 import { accountHref, eventStartHref, validEventIntent } from './landing-routing.js';
 import type { PreviewFeature } from './landing-routing.js';
 import { RoleDesk, MinisiteSlide } from './RoleDesks';
+import { LandingDock } from './OneDock';
 import './landing.css';
 import './playlist.css';
 import './landing-preview-responsive.css';
@@ -639,7 +640,7 @@ export function ShowcaseExperience() {
       </div>
       <div className="product-layout">
         <div className="product-copy">
-          <p className="product-index">{slide.index}</p>
+
           <h3>{slide.title}</h3>
           <p>{slide.lede}</p>
           <div className="product-features" role="group" aria-label={`Fonctions ${slide.title}`}>
@@ -681,8 +682,8 @@ const universalEntries = [
     lede: 'Retrouver une invitation, participer à un événement et créer sa carte personnelle.',
     action: 'Participer',
     note: 'L’invitation se retrouve avec le lien envoyé par l’organisateur. La recherche publique n’est pas ouverte.',
-    image: '/images/table.webp',
-    alt: 'Une table dressée pour un moment partagé',
+    image: '/images/guide-les-personnes.webp',
+    alt: 'Portrait de profil sur un fond lumineux',
   },
   {
     id: 'organisateurs',
@@ -691,8 +692,8 @@ const universalEntries = [
     lede: 'Imaginer, organiser, coordonner et profiter de son événement.',
     action: 'Organiser',
     note: '',
-    image: '/images/mariage.webp',
-    alt: 'Un couple de mariés dans un jardin au coucher du soleil',
+    image: '/images/guide-evenements.webp',
+    alt: 'Un événement partagé',
   },
   {
     id: 'professionnels',
@@ -701,7 +702,7 @@ const universalEntries = [
     lede: 'Présenter son activité et collaborer aux événements.',
     action: 'Présenter mon activité',
     note: 'Le registre public des professionnels n’est pas encore ouvert.',
-    image: '/images/portrait1.webp',
+    image: '/images/guide-professionnels.webp',
     alt: 'Portrait d’un professionnel',
   },
   {
@@ -821,13 +822,14 @@ export function Landing() {
           <div className="hero-shade" />
           <div className="hero-inner landing-limit">
             <div className="hero-copy">
-              <p className="hero-eyebrow">{entry.menu}</p>
-              <h1 id="hero-title">{entry.title}</h1>
-              <p className="hero-lede">{entry.lede}</p>
+
+              <h1 id="hero-title">{entry.id==='participants'?'Tout commence par vous.':entry.title}</h1>
+              <p className="hero-lede">{entry.id==='participants'?'Une carte, plusieurs espaces. Créer un site, une activité ou un événement, à partir de la même identité.':entry.lede}</p>
               {entry.note && <p className="hero-note">{entry.note}</p>}
               <div className="hero-actions">
+                <a className="landing-button landing-button-light" href={enter}>Créer ma carte<ArrowUpRight size={17}/></a>
                 <a
-                  className="landing-button landing-button-light"
+                  className="landing-button landing-button-outline"
                   href={actionHref}
                   {...(actionHref.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}
                 >
@@ -835,7 +837,7 @@ export function Landing() {
                 </a>
               </div>
             </div>
-            <p className="hero-signature">CADENCE <span /> Chaque événement a son rythme.</p>
+
           </div>
           <a className="hero-scroll" href="#fonctions" aria-label="Dérouler — découvrir les fonctionnalités">
             <span /> Dérouler
@@ -852,13 +854,13 @@ export function Landing() {
           <div className="landing-limit">
             <div className="event-intro">
               <div>
-                <p className="eyebrow">Une même exigence, douze univers</p>
+
                 <h2 id="events-title">À chaque événement, son rythme.</h2>
               </div>
               <p>Choisissez votre format : la création s’ouvrira au bon endroit, sans rien lancer à votre place.</p>
             </div>
             <ul className="event-grid">
-              {formats.map((format, index) => (
+              {formats.map((format) => (
                 <li key={format.id}>
                   <a
                     className="event-card"
@@ -867,7 +869,7 @@ export function Landing() {
                   >
                     <span className="event-card-image">
                       <img src={format.cover} alt="" loading="lazy" width="640" height="480" />
-                      <span className="event-card-index">{String(index + 1).padStart(2, '0')}</span>
+
                     </span>
                     <span className="event-card-caption">
                       <span className="event-card-icon"><SymbolIcon name={format.icon} size={18} /></span>
@@ -900,6 +902,7 @@ export function Landing() {
           <a href="#accueil">Retour en haut ↑</a>
         </div>
       </footer>
+      <LandingDock enter={enter} models={connected?'/#modeles':accountHref(undefined,'modeles')} create={create}/>
     </div>
   );
 }

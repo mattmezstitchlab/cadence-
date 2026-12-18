@@ -3,17 +3,17 @@
   margin: 0 auto;
   padding: 24px 20px 64px;
   color: #1c1c1a;
-  font-family: Georgia, 'Iowan Old Style', serif;
+  font-family: var(--display);
 }
 .role-banner {
   margin: 0 0 24px;
   padding: 12px 14px;
   background: #f3e7c8;
   border: 1px solid #c8aa62;
-  font-family: system-ui, sans-serif;
+  font-family: 'Outfit Variable', Arial, sans-serif;
   font-size: 14px;
 }
-.role-bench header p { letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; font-family: system-ui, sans-serif; }
+.role-bench header p { letter-spacing: 0.08em; text-transform: uppercase; font-size: 12px; font-family: 'Outfit Variable', Arial, sans-serif; }
 .role-bench h1 { font-size: clamp(36px, 6vw, 64px); font-weight: 500; letter-spacing: -0.04em; margin: 8px 0; }
 .role-switch { display: flex; gap: 8px; overflow-x: auto; margin: 24px 0; }
 .role-switch button {
@@ -22,16 +22,16 @@
   border: 1px solid #cfcabd;
   background: #fff;
   font: inherit;
-  font-family: system-ui, sans-serif;
+  font-family: 'Outfit Variable', Arial, sans-serif;
   font-size: 14px;
 }
 .role-switch button[aria-selected='true'] { background: #1c1c1a; color: #fff; }
 .role-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
 .role-list li { padding: 16px 0; border-top: 1px solid #e4e0d8; }
 .role-list strong { display: block; font-size: 20px; }
-.role-list span { font-family: system-ui, sans-serif; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
-.role-list p, .role-bench section p { font-family: system-ui, sans-serif; line-height: 1.5; }
+.role-list span { font-family: 'Outfit Variable', Arial, sans-serif; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+.role-list p, .role-bench section p { font-family: 'Outfit Variable', Arial, sans-serif; line-height: 1.5; }
 .role-list li[data-status='to-build'] span { color: #8a5a12; }
-.role-bench dl { display: grid; gap: 8px; font-family: system-ui, sans-serif; }
+.role-bench dl { display: grid; gap: 8px; font-family: 'Outfit Variable', Arial, sans-serif; }
 .role-bench dt { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
 .role-bench dd { margin: 0 0 8px; }

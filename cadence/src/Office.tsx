@@ -4,6 +4,7 @@ import { displayDate } from './model';
 import { CalendarDays, UsersRound, Plus, ArrowUpRight, LayoutGrid, Globe, LibraryBig } from 'lucide-react';
 import { IdentityCard } from './Identity';
 import { eventCapabilities } from './capabilities';
+import { publicFormats } from './catalog';
 import './office.css';
 const StudioSpaces=lazy(()=>import('./StudioSpaces'));
 
@@ -27,6 +28,7 @@ export function Office({ plans, navigate, visit, create, openStudio }: { plans: 
     {section==='sites'?<Suspense fallback={<p role="status">Chargement des sites…</p>}><StudioSpaces open={openStudio} create={()=>navigate('modeles')} query={query}/></Suspense>:section==='activity' ? <div className="office-grid">
       {plans.filter(p=>match(p.title+' '+p.venue)).map(p=>
         <article className="panel office-space" key={p.id}>
+          {publicFormats.find(f=>f.id===p.format_id)?.cover&&<img className="office-cover" src={publicFormats.find(f=>f.id===p.format_id)?.cover} alt="" loading="lazy"/>}
           <div className="office-space-title"><div><h2>{p.title}</h2><p>{displayDate(p.date,'short')}{p.venue ? ' · '+p.venue : ''}</p></div>
           <button className="btn" onClick={()=>visit(p.id,'site')} aria-label={'Ouvrir le Studio de '+p.title}><ArrowUpRight size={18}/></button></div>
           <div className="office-modules">

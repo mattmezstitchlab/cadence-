@@ -1,0 +1,110 @@
+/* AIME ONE's minimal workshop language, shared across CADENCE screens. */
+:root{--surface:#fff;--ink:#111;--muted:#5c5c5c;--border:#e4e4e4;--soft:#f4f4f4;--hover:#efefef;--shadow:none;--lift:none;--recess:inset 0 0 0 1px #d6d6d6}
+.app-shell .workspace{padding-bottom:112px}
+.app-shell .topbar{background:#fff}
+.app-shell .topbar-inner{height:62px}
+.wordmark{font-size:20px;letter-spacing:-.05em;font-weight:600;gap:8px}
+.wordmark svg{width:32px;height:32px;flex-shrink:0}
+.app-shell .btn,.app-shell .panel,.app-shell .icon-btn,.app-shell input:not([type=checkbox],[type=radio],[type=color]),.app-shell select,.app-shell textarea{border-radius:8px}
+.app-shell .panel{box-shadow:none}
+.app-shell .btn{font-weight:500;box-shadow:none}
+.app-shell .btn.primary{background:#111;color:#fff;border-color:#111}
+.app-shell .btn.primary:hover:not(:disabled){background:#303030}
+.app-shell .cover-img{border-radius:8px}
+.app-shell .nav-tabs button{font-weight:500}
+.app-shell .nav-tabs button.active{font-weight:600}
+.app-shell .office-home,.app-shell .one-gallery{max-width:1280px;margin:32px auto 60px;gap:24px}
+.app-shell .office-heading h1,.app-shell .one-gallery-heading h1{font-size:clamp(34px,4.6vw,56px);font-weight:510;letter-spacing:-.046em}
+.app-shell .identity-panel{border:0;border-radius:8px;background:#f4f4f4;padding:16px;gap:24px}
+.app-shell .identity-card{background:#111;border-radius:8px;min-height:220px}
+.app-shell .identity-card h2{font-weight:510}
+.app-shell .identity-controls{align-self:center}
+.app-shell .office-grid,.app-shell .one-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.app-shell .office-space{border:1px solid #e4e4e4;border-radius:8px;overflow:hidden;padding:0 12px 12px;gap:12px}
+.office-cover{width:calc(100% + 24px);max-width:none;margin:0 -12px;aspect-ratio:16/9;object-fit:cover}
+.app-shell .office-space h2{font-weight:510}
+.app-shell .office-empty{grid-column:1/-1;background:#f4f4f4;border:none}
+.app-shell .one-model-card{border:0;box-shadow:none;background:transparent;border-radius:0;overflow:visible}
+.app-shell .one-model-card:hover{box-shadow:none}
+.app-shell .one-card-visual{aspect-ratio:16/9;border-radius:8px;overflow:hidden}
+.app-shell .one-card-visual img{transition:transform .25s ease}
+.app-shell .one-model-card:hover img{transform:scale(1.035)}
+.app-shell .one-card-identity{inset:0;align-content:center;justify-items:center;text-align:center;padding:16px;background:#0005}
+.app-shell .one-card-identity strong{font:500 clamp(20px,3vw,32px)/1.08 var(--display);letter-spacing:-.035em;text-shadow:0 1px 5px #0005}
+.app-shell .one-card-identity span{font-size:13px;max-width:100%}
+.app-shell .one-card-meta{padding:10px 0 2px}
+.app-shell .one-card-meta strong{font-weight:520;font-size:16px}
+.app-shell .one-card-meta p{font-size:13px;margin:2px 0}
+.app-shell .one-card-status{padding:0 0 4px;font-size:12px}
+.app-shell .one-intent{border-radius:8px;background:#f4f4f4;border:0}
+.app-shell .one-intent[aria-pressed=true]{background:#111;color:#fff}
+.app-shell .studio-site{padding:12px 0}
+.app-shell .studio-top h1{font-weight:510;letter-spacing:-.04em;font-size:28px}
+.app-shell .studio-layout{grid-template-columns:minmax(150px,200px) minmax(0,1fr);gap:16px}
+.app-shell .studio-layout.is-preview{grid-template-columns:minmax(0,1fr)}
+.app-shell .studio-panel{border:0;background:#f4f4f4}
+.app-shell .studio-pages .btn{background:transparent;border-color:transparent}
+.app-shell .studio-pages .btn[aria-pressed=true]{background:#e6e6e6;color:#111}
+.app-shell .studio-hero h1{font-weight:510;letter-spacing:-.046em}
+.app-shell .studio-hero.has-cover{aspect-ratio:16/9}
+.app-shell .studio-hero{background-color:#f4f4f4}
+.app-shell .studio-space-card img{height:auto;aspect-ratio:16/9}
+.one-dock{position:fixed;z-index:32;bottom:calc(12px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px;color:#111;pointer-events:none}
+.one-dock-nav{pointer-events:auto;display:grid;grid-template-columns:82px 58px 82px;gap:2px;padding:4px;background:white;border:1px solid #e4e4e4;border-radius:999px;box-shadow:0 6px 24px #0002}
+.one-dock-nav button{min-height:48px;display:grid;align-content:center;justify-items:center;gap:0;border-radius:999px;color:#111;background:#fff;padding:3px 4px;border:0}
+.one-dock-nav button:hover{background:#f4f4f4}
+.one-dock-nav button[aria-expanded=true]{background:#111;color:white}
+.one-dock-nav strong{font-weight:550;font-size:18px;line-height:1.05;display:flex;align-items:center;min-height:23px}
+.one-dock-nav small{font-size:8px;text-transform:uppercase;letter-spacing:.04em}
+.one-dock-panel{pointer-events:auto;width:min(544px,calc(100vw - 24px));max-height:69dvh;background:#fff;border:1px solid #e4e4e4;border-radius:8px;box-shadow:0 10px 40px #0002;display:flex;flex-direction:column;overflow:hidden}
+.one-dock-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;border-bottom:1px solid #e4e4e4}
+.one-dock-heading h2{font-size:18px;line-height:1.2;font-weight:510;letter-spacing:-.025em;margin:0}
+.one-dock-close{display:grid;place-items:center;width:34px;height:34px;background:#f4f4f4;border-radius:8px;color:#111;border:0}
+.one-dock-body{overflow:auto;overscroll-behavior:contain;padding:16px;min-height:0}
+.one-dock-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.one-dock-grid button,.one-dock-grid a{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:8px;min-height:68px;padding:10px 5px;background:#f4f4f4;color:#111;text-decoration:none;border:0;border-radius:8px;font-size:13px;line-height:1.25}
+.one-dock-grid button:hover,.one-dock-grid a:hover{background:#e6e6e6}
+.one-dock .studio-fields{max-width:none}
+.one-dock .studio-fields h2{font-size:16px;font-weight:520;margin:8px 0 0}
+.one-dock .studio-fields label{font-size:13px;font-weight:500}
+.landing{background:#fff}
+.landing .landing-header{border:0;background:linear-gradient(#0005,transparent)}
+.landing .landing-header-inner{min-height:72px;gap:16px}
+.landing .landing-logo .wordmark{font-weight:600;font-size:20px;letter-spacing:-.045em}
+.landing .landing-logo .wordmark svg{width:32px;height:32px}
+.landing .landing-nav{justify-content:center;gap:clamp(12px,2vw,28px)}
+.landing .landing-nav a{font-size:14px;letter-spacing:0}
+.landing .landing-account,.landing .landing-button{border-radius:999px;font-weight:500;font-size:14px;letter-spacing:0}
+.landing .landing-account{background:#fff;color:#111;border:none;padding:0 18px}
+.landing .app-switch summary{font-size:13px}
+.landing .app-switch div{border-radius:8px}
+.landing .hero{height:100svh;min-height:600px;max-height:none}
+.landing .hero-inner{justify-content:center;padding-top:100px;padding-bottom:110px}
+.landing .hero-copy{margin:0;max-width:760px}
+.landing .hero h1{font-weight:510;font-size:clamp(48px,7vw,98px);letter-spacing:-.052em;line-height:.98}
+.landing .hero-lede{font-size:clamp(17px,2vw,23px);line-height:1.45;max-width:600px}
+.landing .hero-actions{margin-top:24px}
+.landing .hero-scroll{bottom:88px;letter-spacing:.05em}
+.landing .showcase-section{background:#f4f4f4}
+.landing .event-section,.landing .landing-footer{background:#fff;color:#111}
+.landing .event-intro h2,.landing .product-intro h2,.landing .product-copy h3{font-weight:510;letter-spacing:-.046em}
+.landing .event-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.landing .event-card{border:0;border-radius:0;background:transparent;box-shadow:none}
+.landing .event-card-image{aspect-ratio:16/9;border-radius:8px}
+.landing .event-card-caption{padding:12px 0}
+.landing .event-card-caption strong{font-weight:510;font-size:18px}
+.landing .event-card:hover{box-shadow:none}
+.landing .product-roles button,.landing .product-features button,.landing .device-switch button{border-radius:8px}
+.landing .landing-footer{padding-bottom:92px}
+@media(max-width:900px){.app-shell .office-grid,.app-shell .one-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.landing .landing-nav{justify-content:flex-start}.landing .landing-header-inner{flex-wrap:wrap;gap:4px 12px;padding-top:12px}.landing .landing-nav{order:4;flex-basis:100%}.landing .event-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
+@media(max-width:650px){.app-shell .topbar-inner{height:auto;min-height:62px}.app-shell .studio-layout{display:flex;flex-direction:column}.app-shell .studio-layout>*{width:100%}.app-shell .studio-pages{display:flex;overflow:auto;align-items:center}.app-shell .office-home,.app-shell .one-gallery{margin-top:16px;gap:16px}.landing .hero{min-height:620px}.landing .hero-inner{padding-top:130px;padding-bottom:128px}.landing .hero h1{font-size:clamp(42px,10vw,62px)}.landing .hero-lede{font-size:17px}.landing .hero-actions{gap:8px}.landing .landing-button{min-height:44px;padding:0 14px}.landing .landing-header-inner{width:calc(100% - 32px)}.landing .landing-nav a{font-size:13px}.landing .app-switch{margin-left:auto}.landing .event-card-caption strong{font-size:15px}.landing .event-card-caption{gap:6px}.app-shell .one-card-identity strong{font-size:20px}.app-shell .one-card-identity span{font-size:11px}}
+@media(max-width:370px){.app-shell .office-grid,.app-shell .one-grid,.landing .event-grid{grid-template-columns:1fr}}
+@media print{.one-dock{display:none!important}}
+.landing .hero-photo{object-position:center}
+.landing .hero-shade{background:linear-gradient(90deg,#0007 0%,#0003 48%,transparent 84%),linear-gradient(180deg,#0006,transparent 22%)}
+.app-shell .site-studio-canvas{border-radius:8px}
+.site-editor .one-dock .site-studio-sidebar,.site-editor .one-dock .site-studio-settings{position:static;max-height:none;overflow:visible;border:0;padding:0;background:#fff;display:block}
+.site-editor .one-dock .site-context-fields{margin-top:12px}
+.site-editor .one-dock .site-modes button{min-height:36px;border-radius:8px}
+.site-editor .one-dock input:not([type=checkbox],[type=radio]),.site-editor .one-dock textarea,.site-editor .one-dock select{max-width:100%;min-width:0}
+@media(max-width:650px){.landing .hero-photo{object-position:67% center}.landing .hero-shade{background:linear-gradient(90deg,#0008,#0004),linear-gradient(180deg,#0007,transparent 30%)}}

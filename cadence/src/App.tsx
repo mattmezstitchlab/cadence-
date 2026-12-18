@@ -1,3 +1,4 @@
+import { WorkspaceDock } from './OneDock';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { CalendarPlus, Check, CircleAlert, LoaderCircle, Plus, RotateCcw, X } from 'lucide-react';
 import type { Commit, Format, Modal, Plan, Tab } from './model';
@@ -344,7 +345,7 @@ function Workspace() {
       <div className="app-shell">
         <Header
           plans={plans}
-          active={tab==='studio'||tab==='contenus'?undefined:plan}
+          active={['studio','contenus','bureau','modeles'].includes(tab)?undefined:plan}
           formats={formats}
           select={select}
           navigate={navigate}
@@ -411,6 +412,7 @@ function Workspace() {
             </section>
           )}
         </main>
+        {!readOnly&&!(tab==='studio'&&studioId)&&!(tab==='site'&&plan)&&!modal&&<WorkspaceDock key={tab} navigate={navigate} create={()=>open({kind:'event',action:'create'})} hasEvent={!!plan}/>}
         {modal && (plan || modal.kind === 'help' || (modal.kind === 'event' && modal.action === 'create')) && (
           <Editors
             {...control}

@@ -66,17 +66,9 @@ import { cachedPhoto, claimPhoto, releasePhoto, rememberPhoto, watchPhotos } fro
 export function Logo() {
   return (
     <span className="wordmark">
-      <svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-        <g stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
-          {Array.from({ length: 6 }, (_, i) => (
-            <path
-              key={i}
-              d="M20 20C12.4 13.1 12.9 7.1 16.5 4.7 18.6 3.3 21.4 3.3 23.5 4.7 27.1 7.1 27.6 13.1 20 20Z"
-              transform={`rotate(${i * 60} 20 20)`}
-            />
-          ))}
-        </g>
-        <circle cx="20" cy="20" r="1.25" fill="currentColor" />
+      <svg width="36" height="36" viewBox="0 0 48 48" aria-hidden="true">
+        <rect width="48" height="48" rx="12" fill="#111"/>
+        <path d="M24 7C26 18 30 22 41 24 30 26 26 30 24 41 22 30 18 26 7 24 18 22 22 18 24 7Z" fill="white"/>
       </svg>
       CADENCE
     </span>
