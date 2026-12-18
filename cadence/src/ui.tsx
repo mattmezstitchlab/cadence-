@@ -594,6 +594,18 @@ export function Header({
       </button>
     );
   }
+  function group(label: string, Icon: LucideIcon, items: [Tab, string, LucideIcon][]) {
+    const current = items.find(([id]) => id === tab);
+    return (
+      <Popover label={label} className={current ? 'active' : ''} trigger={<><Icon size={18} />{label}<ChevronDown size={14} /></>}>
+        {(close) => items.map(([id, name, ItemIcon]) => (
+          <button key={id} type="button" className="menu-item" aria-current={tab === id ? 'page' : undefined} onClick={() => { navigate(id); close(); }}>
+            <ItemIcon size={18} />{name}
+          </button>
+        ))}
+      </Popover>
+    );
+  }
   return (
     <header className="topbar">
       <div className="page-limit topbar-inner">
@@ -659,12 +671,16 @@ export function Header({
         </div>
         {active && !readOnly && (
           <nav className="nav-tabs" aria-label="Sections">
-            {nav('planning', 'Planning', CalendarDays)}
-            {nav('prestataires', 'Prestataires', UsersRound)}
-            {nav('invites', 'Invités', UserRoundCheck)}
+            {nav('site', 'Mon événement', Globe)}
+            {group('Organiser', CalendarDays, [
+              ['planning', 'Planning', CalendarDays],
+              ['taches', 'Tâches', ListChecks],
+            ])}
+            {group('Les personnes', UsersRound, [
+              ['invites', 'Invités', UserRoundCheck],
+              ['prestataires', 'Prestataires', UsersRound],
+            ])}
             {nav('budget', 'Budget', Wallet)}
-            {nav('taches', 'Tâches', ListChecks)}
-            {nav('site', 'Mini-site', Globe)}
             {showCommunication && nav('communication', 'Communication', Printer)}
           </nav>
         )}
