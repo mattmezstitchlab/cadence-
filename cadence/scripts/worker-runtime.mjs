@@ -208,6 +208,36 @@ try {
   const limited = await json('http://127.0.0.1:8788/api/day?equipe=' + accessRow.id);
   check('team quota is JSON 429', limited.status === 429 && limited.type.includes('json'), JSON.stringify(limited.body));
 
+  const vendorEvent = structuredClone(event);
+  vendorEvent.providers.items = [
+    { id: 'photo', name: 'Photo fixture', role: 'Photographe' },
+    { id: 'food', name: 'PRIVATE_OTHER_VENDOR', role: 'Traiteur' },
+  ];
+  vendorEvent.providers.book.lines = [
+    { id: 'line-photo', provider: 'photo', name: 'Photo fixture', stage: 'Réservé', final: 800, payments: [] },
+    { id: 'line-food', provider: 'food', name: 'PRIVATE_OTHER_VENDOR', stage: 'Réservé', final: 4321, payments: [] },
+  ];
+  const vendor = { ...accessRow, role: 'vendor', target: 'photo', finance: true, place: false, needs: false, expires_at: '2099-01-01T00:00:00Z' };
+  const vendorUrl = 'http://127.0.0.1:8788/api/day?equipe=' + vendor.id;
+  const seedVendor = async (grant) => {
+    const setup = await json('http://127.0.0.1:8788/setup', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ rows: { events: [vendorEvent], event_access: [grant], event_seating: [] } }),
+    });
+    assert.equal(setup.status, 200);
+  };
+  await seedVendor(vendor);
+  const own = await json(vendorUrl + '&target=food&role=admin');
+  check('vendor HTTP projection ignores forged role and target', own.status === 200 && own.body.role === 'vendor' && own.body.finance?.lines?.length === 1 && own.body.finance.lines[0].id === 'line-photo' && !own.text.includes('PRIVATE_OTHER_VENDOR') && !own.text.includes('4321') && own.body.guests.length === 0 && own.body.docs.length === 0, JSON.stringify(own.body));
+  const write = await json(vendorUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ op: { type: 'task' } }) });
+  check('vendor cannot write day operations', write.status === 403, JSON.stringify(write.body));
+  await seedVendor({ ...vendor, finance: false });
+  const noFinance = await json(vendorUrl);
+  check('vendor without finance grant receives no finance', noFinance.status === 200 && noFinance.body.finance === null, JSON.stringify(noFinance.body));
+  await seedVendor({ ...vendor, revoked_at: '2026-01-01T00:00:00Z' });
+  const revoked = await json(vendorUrl);
+  check('revoked vendor HTTP access denied', revoked.status === 403, JSON.stringify(revoked.body));
+
   const conflict = await json('http://127.0.0.1:8788/api/events', {
     method: 'PUT',
     headers: auth,
