@@ -284,8 +284,12 @@
 }
 @media (max-width: 735px) {
   .nav-tabs {
-    overflow-x: auto;
+    overflow: visible;
+    flex-wrap: wrap;
+    height: auto;
   }
+  .nav-tabs > .pop-anchor { height: auto; }
+  .nav-tabs > .pop-anchor .popover { left: 0; right: auto; transform: none; }
   .public-site {
     padding-inline: 16px;
   }
