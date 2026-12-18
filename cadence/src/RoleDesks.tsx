@@ -111,6 +111,9 @@ export function RoleDesk({
   plan,
   room,
   onSection,
+  phase = 'before',
+  shape,
+  onShape,
 }: {
   role: DeskRole;
   section: string;
@@ -118,6 +121,9 @@ export function RoleDesk({
   plan?: Plan;
   room?: Room;
   onSection?: (id: string) => void;
+  phase?: 'before' | 'day' | 'after';
+  shape?: 'liste' | 'chrono' | 'journee';
+  onShape?: (shape: 'liste' | 'chrono' | 'journee') => void;
 }) {
   const nav = navFor(role);
   const active = nav.some((item) => item[0] === section) ? section : nav[0][0];
@@ -127,32 +133,62 @@ export function RoleDesk({
   }
   return (
     <Shell title={`${plan.title} · ${plan.date} · ${plan.venue}`} nav={nav} active={active} onSection={onSection}>
-      {role === 'participant' && room && <ParticipantPane plan={plan} room={room} section={active} />}
-      {role === 'provider' && <ProviderPane plan={plan} section={active} />}
+      {role === 'participant' && room && <ParticipantPane plan={plan} room={room} section={active} phase={phase} />}
+      {role === 'provider' && <ProviderPane plan={plan} section={active} shape={shape} onShape={onShape} />}
       {role === 'team' && <TeamPane plan={plan} section={active} />}
     </Shell>
   );
 }
 
-function ParticipantPane({ plan, room, section }: { plan: Plan; room: Room; section: string }) {
-  const [phase, setPhase] = useState<'before' | 'day' | 'after'>('before');
+function countdown(date: string) {
+  const days = Math.ceil((Date.parse(date) - Date.now()) / 86400000);
+  if (Number.isNaN(days)) return 'Date à confirmer';
+  if (days > 1) return `Dans ${days} jours`;
+  if (days === 1) return 'Demain';
+  if (days === 0) return 'Aujourd’hui';
+  return 'La date de démonstration est passée';
+}
+
+function EventBand({ plan }: { plan: Plan }) {
+  return (
+    <header className="desk-band">
+      <small>{countdown(plan.date)}</small>
+      <b>{plan.title}</b>
+      <span>{plan.date} · {plan.venue}</span>
+    </header>
+  );
+}
+
+export function MinisiteSlide({ plan, room, phase = 'before' }: { plan: Plan; room: Room; phase?: 'before' | 'day' | 'after' }) {
+  const view = useMemo(() => participantView(plan, room, phase), [plan, room, phase]) as SiteViewData | null;
+  if (!view) return <p role="alert">Le mini-site ne peut pas être projeté.</p>;
+  return (
+    <div className="desk-site">
+      <SiteCanvas view={{ ...view, phase }} preview />
+    </div>
+  );
+}
+
+function ParticipantPane({ plan, room, section, phase }: { plan: Plan; room: Room; section: string; phase: 'before' | 'day' | 'after' }) {
   const view = useMemo(() => participantView(plan, room, phase), [plan, room, phase]) as SiteViewData | null;
   const guest = room.people[0];
   const table = room.tables.find((item) => item.id === guest?.table);
   const programme = projectRoles(plan.moments).guest;
   if (!view) return <p role="alert">Le mini-site ne peut pas être projeté.</p>;
-  if (section === 'evenements') return <section className="panel field-card"><h3>Mes événements</h3><p><b>{plan.title}</b></p><p>{plan.date} · {plan.venue}</p><p>Un seul événement est rattaché à ce jeton. En retrouver plusieurs attend l’identité commune.</p></section>;
-  if (section === 'invitations') return <div className="desk-site"><div className="desk-phases" role="group" aria-label="Phase du mini-site">{(['before', 'day', 'after'] as const).map((item) => <button key={item} type="button" aria-pressed={phase === item} onClick={() => setPhase(item)}>{item === 'before' ? 'Avant' : item === 'day' ? 'Jour J' : 'Après'}</button>)}</div><SiteCanvas view={{ ...view, phase }} preview /></div>;
-  if (section === 'programme') return <Rows moments={programme.map((moment) => ({ ...moment, place: 'Domaine des Ormes' }))} />;
-  if (section === 'presence') return <section className="panel field-card"><h3>Ma présence</h3><p>{guest?.status === 'confirmed' ? 'Vous êtes indiqué présent dans cette démonstration.' : 'Votre réponse est en attente.'}</p><p>Avec un vrai laissez-passer, la confirmation passe par le mini-site. Ici, rien n’est enregistré.</p></section>;
-  if (section === 'table') return <section className="panel field-card"><h3>Ma table</h3><p>{view.seat ? `${view.seat.table}` : 'La place n’est pas encore ouverte.'}</p><p>Les autres tables et les autres invités ne sont pas affichés.</p></section>;
-  if (section === 'repas') return <section className="panel field-card"><h3>Mon repas</h3><p>{guest?.meal || 'Aucune préférence enregistrée.'}</p>{table ? <p>{table.name}</p> : null}</section>;
-  if (section === 'informations') return <section className="panel field-card"><h3>Informations</h3><p>{view.places?.address}</p><p>{view.places?.routes}</p><p>{view.places?.parking}</p><p>Dernière minute : {view.flash || 'Aucune.'}</p><p>Cagnotte : non activée.</p></section>;
-  return <section className="panel field-card"><h3>Souvenirs</h3><p>{view.memories || 'Aucun souvenir autorisé.'}</p><p>Suggestion musicale : {view.music[0] ? `${view.music[0].title} — ${view.music[0].artist}` : 'non ouverte'}.</p></section>;
+  if (section === 'evenements') return <section className="panel field-card"><h3>Mes événements</h3><p><b>{plan.title}</b></p><p>{plan.date} · {plan.venue}</p><p>{countdown(plan.date)}</p><p>Un seul événement est rattaché à ce jeton. En retrouver plusieurs attend l’identité commune.</p></section>;
+  if (section === 'invitations') return <div className="desk-site"><p className="desk-event">{plan.title} · {countdown(plan.date)}</p><SiteCanvas view={{ ...view, phase }} preview /></div>;
+  if (section === 'programme') return <div className="desk-sheet"><EventBand plan={plan} /><Rows moments={programme.map((moment) => ({ ...moment, place: 'Domaine des Ormes' }))} /></div>;
+  if (section === 'presence') return <div className="desk-sheet"><EventBand plan={plan} /><section className="desk-card"><small>Ma présence</small><b>{guest?.status === 'confirmed' ? 'Indiqué présent dans cette démonstration' : 'Réponse en attente'}</b><p>Avec un vrai laissez-passer, la confirmation passe par le mini-site. Ici, rien n’est enregistré.</p></section></div>;
+  if (section === 'table') return <div className="desk-sheet"><EventBand plan={plan} /><section className="desk-card"><small>Ma table</small><b>{view.seat ? `${view.seat.table}` : 'La place n’est pas encore ouverte.'}</b><p>Les autres tables et les autres invités ne sont pas affichés.</p></section></div>;
+  if (section === 'repas') return <div className="desk-sheet"><EventBand plan={plan} /><section className="desk-card"><small>Mon repas</small><b>{guest?.meal || 'Aucune préférence enregistrée.'}</b>{table ? <p>{table.name}</p> : null}</section></div>;
+  if (section === 'informations') return <div className="desk-sheet"><EventBand plan={plan} /><div className="desk-board"><article className="desk-card"><small>Adresse</small><b>{view.places?.address}</b></article><article className="desk-card"><small>Itinéraire</small><b>{view.places?.routes}</b></article><article className="desk-card"><small>Stationnement</small><b>{view.places?.parking}</b></article><article className="desk-card"><small>Dernière minute</small><b>{view.flash || 'Aucune.'}</b><p>Cagnotte : non activée.</p></article></div></div>;
+  return <div className="desk-sheet"><EventBand plan={plan} /><section className="desk-card"><small>Souvenirs</small><b>{view.memories || 'Aucun souvenir autorisé.'}</b><p>Suggestion musicale : {view.music[0] ? `${view.music[0].title} — ${view.music[0].artist}` : 'non ouverte'}.</p></section></div>;
 }
 
-function ProviderPane({ plan, section }: { plan: Plan; section: string }) {
-  const [shape, setShape] = useState<'liste' | 'chrono' | 'journee'>('liste');
+function ProviderPane({ plan, section, shape, onShape }: { plan: Plan; section: string; shape?: 'liste' | 'chrono' | 'journee'; onShape?: (shape: 'liste' | 'chrono' | 'journee') => void }) {
+  const [localShape, setLocalShape] = useState<'liste' | 'chrono' | 'journee'>('liste');
+  const agenda = shape || localShape;
+  const setAgenda = onShape || setLocalShape;
   const views = projectRoles(plan.moments);
   const mine = plan.providers.find((provider) => provider.id === 'photo') || plan.providers[0];
   const ledger = vendorLedger(
@@ -171,24 +207,46 @@ function ProviderPane({ plan, section }: { plan: Plan; section: string }) {
   );
   if (section === 'evenements') return <section className="panel field-card"><h3>Mes événements</h3><p><b>{plan.title}</b></p><p>{mine.name} · {mine.role}</p><p>Les autres professionnels ne sont pas listés. Plusieurs événements attendront l’identité commune.</p></section>;
   if (section === 'agenda') {
+    const next = views.provider[0];
     return (
       <div>
-        <div className="desk-phases" role="group" aria-label="Représentation de l’agenda">
-          {([['liste', 'Liste'], ['chrono', 'Chronologie'], ['journee', 'Journée']] as const).map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={shape === id} onClick={() => setShape(id)}>{label}</button>
-          ))}
+        <div className="desk-metrics">
+          <article><small>Prochaine intervention</small><b>{next ? `${clock(next.start)} · ${next.name}` : '—'}</b></article>
+          <article><small>Engagé</small><b>{ledger.committed} {ledger.currency}</b></article>
+          <article><small>Payé</small><b>{ledger.paid} {ledger.currency}</b></article>
         </div>
-        {shape === 'journee' ? <DayStrip moments={views.provider} /> : <Rows moments={views.provider} />}
+        {onShape ? null : (
+          <div className="desk-phases" role="group" aria-label="Représentation de l’agenda">
+            {([['liste', 'Liste'], ['chrono', 'Chronologie'], ['journee', 'Journée']] as const).map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={agenda === id} onClick={() => setAgenda(id)}>{label}</button>
+            ))}
+          </div>
+        )}
+        {agenda === 'journee' ? <DayStrip moments={views.provider} /> : agenda === 'chrono' ? <Chrono moments={views.provider} /> : <Rows moments={views.provider} />}
         <p className="desk-note">Trois lectures des mêmes interventions. Ce n’est pas un second moteur de réservation.</p>
       </div>
     );
   }
-  if (section === 'prestations') return <section className="panel field-card"><h3>Prestation</h3><p>{mine.role}</p><p>Liée à {plan.title}.</p></section>;
-  if (section === 'contrats') return <section className="panel field-card"><h3>Contrats</h3><p>Aucun contrat d’un autre professionnel n’est chargé. Le vôtre n’est pas déposé sur cet essai.</p></section>;
-  if (section === 'paiements') return <section className="panel field-card"><h3>Paiements</h3><p>Uniquement vos lignes. Engagé {ledger.committed} {ledger.currency}, payé {ledger.paid} {ledger.currency}.</p>{ledger.lines.map((line: { id: string; name: string; final: number | null; estimate: number }) => <div className="m-ledger-row" key={line.id}><span>{line.name}</span><b>{line.final ?? line.estimate} {ledger.currency}</b></div>)}<p className="desk-note">Aucun paiement n’est exécuté.</p></section>;
-  if (section === 'documents') return <section className="panel field-card"><h3>Documents</h3><p>Aucun document ne vous est ouvert.</p></section>;
-  if (section === 'missions') return <section className="panel field-card"><h3>Missions</h3>{missions.map((mission) => <p key={mission.id}>{mission.name}</p>)}</section>;
+  if (section === 'prestations') return <div className="desk-board"><article className="desk-card"><small>Prestation</small><b>{mine.role}</b><p>Liée à {plan.title}.</p></article><article className="desk-card"><small>Lieu</small><b>{mine.location || plan.venue}</b></article><article className="desk-card"><small>Journée</small><b>{plan.date}</b></article></div>;
+  if (section === 'contrats') return <article className="desk-doc"><small>Contrat</small><b>Non déposé</b><p>Aucun contrat d’un autre professionnel n’est chargé. Le vôtre n’est pas déposé sur cet essai.</p></article>;
+  if (section === 'paiements') return <div><div className="desk-metrics"><article><small>Engagé</small><b>{ledger.committed} {ledger.currency}</b></article><article><small>Payé</small><b>{ledger.paid} {ledger.currency}</b></article><article><small>Exécution</small><b>Aucune</b></article></div>{ledger.lines.map((line: { id: string; name: string; final: number | null; estimate: number }) => <div className="m-ledger-row" key={line.id}><span>{line.name}</span><b>{line.final ?? line.estimate} {ledger.currency}</b></div>)}<p className="desk-note">Aucun paiement n’est exécuté.</p></div>;
+  if (section === 'documents') return <article className="desk-doc"><small>Documents</small><b>Aucun document ouvert</b><p>Rien ne vous est transmis dans cet essai.</p></article>;
+  if (section === 'missions') return <div className="desk-board">{missions.map((mission) => <article className="desk-card" key={mission.id}><small>Mission</small><b>{mission.name}</b></article>)}</div>;
   return <div><h3 className="desk-event">Jour J · {mine.location || plan.venue}</h3><Rows moments={views.provider.filter((moment) => moment.start === 900 || moment.coverage)} /></div>;
+}
+
+function Chrono({ moments }: { moments: { name: string; start?: number }[] }) {
+  if (!moments.length) return <p>Rien n’est ouvert pour cette vue.</p>;
+  return (
+    <ol className="desk-chrono">
+      {moments.map((moment) => (
+        <li key={moment.name + String(moment.start)}>
+          <small>{moment.start == null ? '—' : clock(moment.start)}</small>
+          <b>{moment.name}</b>
+        </li>
+      ))}
+    </ol>
+  );
 }
 
 function DayStrip({ moments }: { moments: { name: string; start?: number; end?: number }[] }) {
@@ -211,11 +269,11 @@ function TeamPane({ plan, section }: { plan: Plan; section: string }) {
     { role: 'member', target: 'lea' },
   );
   if (section === 'evenements') return <section className="panel field-card"><h3>Mes événements</h3><p><b>{plan.title}</b></p><p>Coordination · Léa</p></section>;
-  if (section === 'planning') return <Rows moments={views.guest} />;
-  if (section === 'missions') return <section className="panel field-card"><h3>Mes missions</h3>{hidden.map((mission) => <label className="m-ledger-row" key={mission.id}><input type="checkbox" checked={done && mission.id === 'mission-ceremonie'} onChange={() => setDone((value) => !value)} /><span>{mission.name}<small>{mission.id === 'mission-ceremonie' ? ` ${clock(900)}` : ''}</small></span></label>)}<p className="desk-note">Case locale à l’aperçu. Aucune écriture, aucun envoi.</p></section>;
-  if (section === 'equipe') return <section className="panel field-card"><h3>Équipe</h3><p>Vous voyez votre mission. Les missions des autres ne sont pas listées.</p></section>;
-  if (section === 'contacts') return <section className="panel field-card"><h3>Contacts</h3><p>Aucun contact n’est marqué comme partagé avec vous.</p></section>;
-  if (section === 'documents') return <section className="panel field-card"><h3>Documents</h3><p>Aucun document essentiel ne vous est ouvert.</p></section>;
-  if (section === 'jour') return <Rows moments={views.team} />;
-  return <section className="panel field-card"><h3>Hors connexion</h3><p>Le pack chiffré du Jour J reste le moteur. Cet écran ne télécharge rien.</p></section>;
+  if (section === 'planning') return <div className="desk-sheet"><EventBand plan={plan} /><Rows moments={views.guest} /></div>;
+  if (section === 'missions') return <section className="desk-card"><small>Mes missions</small>{hidden.map((mission) => <label className="m-ledger-row" key={mission.id}><input type="checkbox" checked={done && mission.id === 'mission-ceremonie'} onChange={() => setDone((value) => !value)} /><span>{mission.name}<small>{mission.id === 'mission-ceremonie' ? ` ${clock(900)}` : ''}</small></span></label>)}<p className="desk-note">Case locale à l’aperçu. Aucune écriture, aucun envoi.</p></section>;
+  if (section === 'equipe') return <section className="desk-card"><small>Équipe sur le terrain</small><ul className="desk-people">{[['Léa Bernard','Coordination','/images/portrait3.webp'],['Camille Martin','Accueil','/images/portrait1.webp'],['Alex Moreau','Régie','/images/portrait2.webp']].map(([name, role, src]) => <li key={name}><img src={src} alt="" /><b>{name}</b><span>{role}</span></li>)}</ul><p>Même journée de démonstration. Les missions des autres ne sont pas listées.</p></section>;
+  if (section === 'contacts') return <article className="desk-doc"><small>Contacts autorisés</small><b>Aucun contact partagé</b><p>Aucun contact n’est marqué comme partagé avec vous.</p></article>;
+  if (section === 'documents') return <article className="desk-doc"><small>Documents</small><b>Aucun document essentiel</b><p>Aucun document essentiel ne vous est ouvert.</p></article>;
+  if (section === 'jour') return <div className="desk-sheet"><EventBand plan={plan} /><Rows moments={views.team} /></div>;
+  return <article className="desk-doc"><small>Hors connexion</small><b>Pack non téléchargé</b><p>Le pack chiffré du Jour J reste le moteur. Cet écran ne télécharge rien.</p></article>;
 }

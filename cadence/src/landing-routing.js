@@ -9,6 +9,7 @@ const PREVIEW_FEATURES = new Set([
   'tasks',
   'playlist',
   'day',
+  'site',
   'offline',
 ]);
 

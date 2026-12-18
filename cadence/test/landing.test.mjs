@@ -42,7 +42,7 @@ test('the root is the landing unless a direct app, account, preview or share rou
     assert.equal(isRootLanding('/', query, ''), false, query);
   }
 
-  const features = ['planning', 'prestataires', 'invites', 'seating', 'budget', 'tasks', 'playlist', 'day', 'offline'];
+  const features = ['planning', 'prestataires', 'invites', 'seating', 'budget', 'tasks', 'playlist', 'day', 'site', 'offline'];
   assert.equal(features.every(isPreviewFeature), true);
   for (const feature of features) assert.equal(isRootLanding('/', `?vitrine=${feature}`, ''), false, feature);
   assert.equal(isRootLanding('/', '?espace=participant', ''), false);
@@ -119,9 +119,9 @@ test('the showcase uses isolated local demo data and opening a format never crea
   const showcaseGuard = app.indexOf('if (isPreviewFeature(showcase))');
   const authGate = app.indexOf('return <Authenticated>');
   assert.ok(showcaseGuard >= 0 && authGate > showcaseGuard, 'preview route must run before authentication/data loading');
-  assert.ok(landing.includes('<ShowcaseRoute key={`desktop-${current.id}`} feature={current.id as PreviewFeature} embedded />'));
-  assert.ok(landing.includes('<ShowcaseRoute key={`mobile-${current.id}`} feature={current.id as PreviewFeature} embedded />'));
-  assert.ok(landing.includes('<RoleDesk role={role} section={current.id} plan={plan} room={room} />'));
+  assert.ok(landing.includes('<ShowcaseRoute key={current} feature={current as PreviewFeature} embedded phase={phase} onNavigate={(id) => setFeature(id)} />'));
+  assert.ok(landing.includes('<ShowcaseRoute key={`m-${current}`} feature={current as PreviewFeature} embedded phase={phase} onNavigate={(id) => setFeature(id)} />'));
+  assert.ok(landing.includes('<RoleDesk role={role} section={current} plan={plan} room={room} phase={phase} shape={shape} onShape={setShape} onSection={setFeature} />'));
   assert.equal(landing.includes('<iframe'), false, 'showcase screens render directly, without framing the production origin');
   assert.ok(previewCss.includes('container-name: showcase-preview'));
   assert.equal(headers.includes('X-Frame-Options: DENY'), true);
