@@ -610,7 +610,7 @@ export function Header({
     <header className="topbar">
       <div className="page-limit topbar-inner">
         <div className="brand-part">
-          <button className="home-link" aria-label="Cadence, planning" onClick={() => navigate('planning')}>
+          <button className="home-link" aria-label={readOnly ? "Cadence, planning" : "Cadence, mon événement"} onClick={() => navigate(readOnly ? 'planning' : 'site')}>
             <Logo />
           </button>
           {!readOnly && (
