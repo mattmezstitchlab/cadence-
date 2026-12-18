@@ -51,7 +51,7 @@ export function accountHref(formatId) {
 }
 
 export function postAuthHref(formatId) {
-  return formatId ? `/?creation=${encodeURIComponent(eventIntent(formatId))}` : '/#planning';
+  return formatId ? `/?creation=${encodeURIComponent(eventIntent(formatId))}` : '/#bureau';
 }
 
 export function validEventIntent(value, formatIds) {

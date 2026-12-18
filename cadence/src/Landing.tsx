@@ -738,8 +738,8 @@ export function Landing() {
   const pending = pendingCreationIntent();
   const offlinePack = (cachedLaunch || !navigator.onLine) && hasLocal();
   const create = eventStartHref(connected, pending);
-  const enter = offlinePack ? deskBase() : connected ? '/#planning' : accountHref(pending);
-  const enterLabel = offlinePack ? 'Ouvrir le pack' : connected ? 'Mes événements' : 'Connexion';
+  const enter = offlinePack ? deskBase() : connected ? '/#bureau' : accountHref(pending);
+  const enterLabel = offlinePack ? 'Ouvrir le pack' : connected ? 'Mes espaces' : 'Connexion';
   const [index, choose] = useState(universalIndex);
   const entry = universalEntries[index];
 
@@ -760,7 +760,9 @@ export function Landing() {
   const actionHref =
     entry.id === 'organisateurs'
       ? create
-      : entry.id === 'participants' || entry.id === 'professionnels'
+      : entry.id === 'professionnels'
+        ? (connected ? '/#bureau' : accountHref())
+        : entry.id === 'participants'
         ? `https://lemondeaime.com/point-zero/#${entry.id}`
         : `https://lemondeaime.com/#${entry.id}`;
 

@@ -185,7 +185,7 @@ function Account({ session }: { session: Session | null }) {
             Se déconnecter
           </button>
           <a className="accent" href={workspaceReturn}>
-            Retour au planning
+            Retour à mes espaces
           </a>
         </>
       ) : (

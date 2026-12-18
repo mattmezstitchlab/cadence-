@@ -610,19 +610,19 @@ export function Header({
     <header className="topbar">
       <div className="page-limit topbar-inner">
         <div className="brand-part">
-          <button className="home-link" aria-label={readOnly ? "Cadence, planning" : "Cadence, mon événement"} onClick={() => navigate(readOnly ? 'planning' : 'site')}>
+          <button className="home-link" aria-label={readOnly ? "Cadence, planning" : "Cadence, mes espaces"} onClick={() => navigate(readOnly ? 'planning' : 'bureau')}>
             <Logo />
           </button>
           {!readOnly && (
             <>
               <span className="divider" />
               <Popover
-                label="Mes événements"
+                label="Mes espaces"
                 className="event-trigger inline-action"
                 panel="event-menu"
                 trigger={
                   <>
-                    <span className="large-trigger">Mes événements</span>
+                    <span className="large-trigger">Mes espaces</span>
                     <span className="small-trigger">
                       <Menu size={20} />
                     </span>
@@ -632,6 +632,7 @@ export function Header({
               >
                 {(close) => (
                   <>
+                    <button className="menu-item" onClick={() => { navigate('bureau'); close(); }}><UserRound size={18}/>Ma carte et mes espaces</button>
                     <div className="menu-label">Mes événements</div>
                     <div className="event-choices">
                       {plans.map((p) => (
@@ -671,7 +672,7 @@ export function Header({
         </div>
         {active && !readOnly && (
           <nav className="nav-tabs" aria-label="Sections">
-            {nav('site', 'Mon événement', Globe)}
+            {nav('site', 'Studio', Globe)}
             {group('Organiser', CalendarDays, [
               ['bureau', 'Mon bureau', CalendarDays],
               ['agenda', 'Mon agenda', CalendarDays],

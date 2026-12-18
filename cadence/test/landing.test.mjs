@@ -34,7 +34,7 @@ test('the root is the landing unless a direct app, account, preview or share rou
   assert.equal(isRootLanding('/', '?compte', ''), false);
   assert.equal(isRootLanding('/', '?creation=mariage', ''), false);
 
-  for (const tab of ['planning', 'prestataires', 'invites', 'budget', 'taches', 'site', 'communication']) {
+  for (const tab of ['bureau', 'agenda', 'planning', 'prestataires', 'invites', 'budget', 'taches', 'site', 'communication']) {
     assert.equal(isRootLanding('/', '', `#${tab}`), false, tab);
     assert.equal(isRootLanding('/', '', `#/${tab}`), false, `/${tab}`);
   }
@@ -110,7 +110,7 @@ test('all twelve cards preserve their selected format across login and sign-up',
     assert.equal(signIn.searchParams.get('event'), format.id);
   }
   assert.equal(eventStartHref(true), '/?creation=1');
-  assert.equal(postAuthHref(), '/#planning');
+  assert.equal(postAuthHref(), '/#bureau');
   assert.equal(validEventIntent('not-a-format', ids), undefined);
   assert.equal(validEventIntent('1', ids), '1');
 });

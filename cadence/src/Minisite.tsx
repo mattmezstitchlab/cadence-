@@ -8,6 +8,8 @@ import { useMusic } from './music';
 import { PASS_DAYS, defaultSite, hashToken, projectSite, sanitizeSite, timeZones } from '../server/site.js';
 import { SiteCanvas, type SiteViewData } from './SiteView';
 import { PublicMomentButton } from './ui';
+import { readAccountIdentity } from './identity-account';
+import { identityPresentation } from './identity';
 
 const publicSiteOrigin = (() => {
   const value = import.meta.env.NEXT_PUBLIC_CADENCE_PUBLIC_ORIGIN?.trim() || '';
@@ -85,6 +87,17 @@ export function Minisite({
   const [selected, setSelected] = useState('cover');
   const [dragged, setDragged] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
+  const [cardText, setCardText] = useState('');
+  const [cardBusy, setCardBusy] = useState(false);
+  async function prepareCard() {
+    setCardBusy(true);setProblem('');
+    try {
+      const {card} = await readAccountIdentity();
+      if (!card) throw new Error('Créez d’abord votre carte dans Mes espaces.');
+      setCardText(identityPresentation(card));
+    } catch (e) {setProblem(e instanceof Error ? e.message : 'Carte indisponible.');}
+    finally {setCardBusy(false);}
+  }
   const [people, setPeople] = useState<Guest[]>([]);
   const [issued, setIssued] = useState<Record<string, string>>({});
   const [, refresh] = useState(0);
@@ -296,6 +309,12 @@ export function Minisite({
           </details>
           </div>
           <div className="site-context-group" hidden={selected !== "story" && selected !== "all"}>
+          <button className="btn" type="button" disabled={cardBusy} onClick={()=>void prepareCard()}>Reprendre ma carte</button>
+          {cardText && <div className="panel" style={{padding:12}}>
+            <p className="form-note">Ce texte sera copié dans la présentation du site. Vérifiez-le avant de l’enregistrer.</p>
+            <p style={{whiteSpace:'pre-wrap'}}>{cardText}</p>
+            <div className="site-modes"><button type="button" onClick={()=>{setSite(current=>({...current,story:cardText}));setCardText('');}}>Remplacer la présentation</button><button type="button" onClick={()=>setCardText('')}>Annuler</button></div>
+          </div>}
           <label>
             Présentation
             <textarea value={site.story} maxLength={2000} onChange={(event) => setSite({ ...site, story: event.target.value })} />

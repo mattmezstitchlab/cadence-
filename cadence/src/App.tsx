@@ -330,7 +330,7 @@ function Workspace() {
           showCommunication={!readOnly}
         />
         <main className="page-limit workspace">
-          {plan && format ? (
+          {tab === 'bureau' && !readOnly ? <Office plans={plans} navigate={navigate} visit={select} create={() => open({ kind: 'event', action: 'create' })} /> : plan && format ? (
             <>
               <Banner
                 plan={plan}
@@ -339,7 +339,6 @@ function Workspace() {
                 readOnly={readOnly}
                 offline={!readOnly && <OfflineButton plan={plan} />}
               />
-              {tab === 'bureau' && !readOnly && <Office plans={plans} navigate={navigate} visit={select} />}
               {tab === 'agenda' && !readOnly && <Agenda plans={plans} visit={(id, n) => { select(id, 'planning'); setDay(n); }} />}
               {tab === 'planning' && (
                 <Planner

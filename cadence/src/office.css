@@ -1,0 +1,27 @@
+.office-home{max-width:1120px;margin:32px auto 64px;display:grid;gap:24px}
+.office-heading,.office-space-title{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.office-heading h1{font-size:clamp(28px,4vw,46px);font-weight:550;letter-spacing:-.04em;margin:0}
+.office-heading p,.office-space-title p{color:var(--muted);margin:4px 0}
+.identity-panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);border:1px solid var(--border);border-radius:16px;padding:12px;gap:24px;background:var(--surface)}
+.identity-card{display:flex;flex-direction:column;justify-content:space-between;min-height:220px;border-radius:12px;padding:24px;background:#17191b;color:#fff;overflow-wrap:anywhere;gap:28px}
+.identity-card h2{color:#fff;font-size:clamp(23px,3vw,34px);line-height:1.15;font-weight:550;letter-spacing:-.035em;margin:8px 0}
+.identity-card p{color:#d8dfe1;margin:4px 0}
+.identity-card .identity-bio{margin-top:12px;font-size:13px}
+.identity-controls{align-self:center;display:grid;gap:12px;padding:12px;min-width:0}
+.identity-controls label,.office-search{display:grid;gap:4px;font-size:13px;font-weight:500;min-width:0}
+.identity-controls input,.identity-controls textarea,.office-search input{width:100%;border:1px solid var(--border);border-radius:7px;padding:9px 10px;background:var(--surface);color:var(--ink)}
+.identity-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.identity-fields label:last-child{grid-column:1/-1}
+.identity-fields textarea{min-height:76px;resize:vertical}
+.identity-actions,.office-actions,.office-modules{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.identity-actions .btn{white-space:normal;height:auto;min-height:38px;text-align:left}
+.office-actions .btn[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.office-project-heading{align-items:flex-end}
+.office-search{max-width:100%;width:240px}
+.office-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px}
+.office-space,.office-empty{padding:20px;display:grid;gap:16px}
+.office-space h2,.office-empty h2{font-size:20px;font-weight:600;letter-spacing:-.02em;overflow-wrap:anywhere}
+.office-empty{justify-items:start}
+.office-modules .btn{font-size:13px}
+.office-relation{height:auto;white-space:normal;text-align:left;justify-content:flex-start;padding:12px}
+@media(max-width:680px){.office-home{margin-top:22px;gap:20px}.identity-panel{grid-template-columns:minmax(0,1fr);gap:8px}.identity-card{min-height:185px}.identity-fields{grid-template-columns:minmax(0,1fr)}.identity-controls{padding:8px}.office-search{width:100%}}
