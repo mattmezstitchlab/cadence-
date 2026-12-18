@@ -1,5 +1,5 @@
 const GENERIC_EVENT = '1';
-const WORKSPACE_TABS = new Set(['agenda', 'planning', 'prestataires', 'invites', 'budget', 'taches', 'site', 'communication']);
+const WORKSPACE_TABS = new Set(['bureau', 'agenda', 'planning', 'prestataires', 'invites', 'budget', 'taches', 'site', 'communication']);
 const PREVIEW_FEATURES = new Set([
   'planning',
   'prestataires',
