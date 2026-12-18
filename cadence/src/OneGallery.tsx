@@ -12,6 +12,8 @@ import { errText, request, type Format } from './model';
 import { studioModel, type StudioSpace } from '../server/studio-document.js';
 import { modelHref } from './landing-routing.js';
 import './one-gallery.css';
+import { ModelDevices, ModelPreviewDetail } from './ModelPreview';
+import { previewActions } from './model-preview';
 
 export type TemplateSelection={template:TemplateRef;formatId:string;story:string};
 const findModel=(id:string)=>catalogue.models.find(m=>m.id===id)||null;
@@ -62,10 +64,7 @@ function ModelDetail({model,family,onVariant,card,formats,close,choose,openStudi
   const future=model.instruments.filter(i=>!bridged.has(i.id));
   return <Dialog wide title={family.name} close={()=>{if(!creating)close();}}>
     <div className="one-detail">
-      <div className="one-detail-preview">
-        <img src={model.cover} alt="" />
-        <div><h2>{card?.name||model.name}</h2>{card?.activity&&<p>{card.activity}{card.city?' · '+card.city:''}</p>}{card?.bio&&<p>{card.bio}</p>}</div>
-      </div>
+      <ModelPreviewDetail model={model} family={family} card={card}/>
       <FamilyVariants family={family} model={model} activity={card?.activity||''} onChoose={onVariant} disabled={creating}/>
       {target?<form className="one-create" onSubmit={e=>{e.preventDefault();choose({template:{id:model.id,version:model.version,occasion:target.occasion},formatId:target.formatId,story:reuse&&card?identityPresentation(card):''});}}>
         {choices.length>1&&<label>Type d’événement<select value={occasion} onChange={e=>setOccasion(e.target.value)}>{choices.map(o=><option key={o.occasion} value={o.occasion}>{choiceLabel(formats,o.occasion)}</option>)}</select></label>}
@@ -102,13 +101,13 @@ export default function OneGallery({formats=[],choose,openStudio,initialIntent='
   return <section className="one-gallery universal-model-gallery">
     <div className="one-gallery-heading"><h1>Quel site souhaite-t-on créer ?</h1><p>CADENCE inclus dans chaque site.</p>{!loaded&&<p role="status">Ouverture de votre carte…</p>}</div>
     <div className="one-grid universal-model-grid">{models.map(({family,model})=>model&&(
-      <button className="one-model-card family-card" type="button" key={family.id} disabled={!loaded} onClick={()=>setSelected(model)} aria-label={'Créer un site : '+family.name}>
-        <div className="one-card-visual"><img src={model.cover} loading="lazy" decoding="async" alt=""/>{card&&<div className="one-card-identity"><strong>{card.name}</strong>{card.activity&&<span>{card.activity}{card.city?' · '+card.city:''}</span>}</div>}</div>
-        <div className="one-card-meta"><div><strong>{family.name}</strong><p>{family.description}</p></div><ArrowUpRight size={18}/></div>
+      <button className="one-model-card family-card" type="button" key={family.id} disabled={!loaded} onClick={()=>setSelected(model)} aria-label={'Voir le modèle '+family.name+' : '+previewActions(family.id,model).join(', ')}>
+        <ModelDevices model={model} family={family} card={card}/>
+        <span className="model-card-caption"><span><strong>{family.name}</strong><small>{family.description}</small></span><span>Voir le modèle <ArrowUpRight size={16}/></span></span>
       </button>))}</div>
     {selected&&selectedFamily&&(publicMode?<Dialog wide title={selectedFamily.name} close={()=>setSelected(null)}>
       <div className="one-detail">
-        <div className="one-detail-preview"><img src={selected.cover} alt=""/><div><h2>{selected.name}</h2></div></div>
+        <ModelPreviewDetail model={selected} family={selectedFamily}/>
         <FamilyVariants family={selectedFamily} model={selected} activity="" onChoose={setSelected}/>
         <a className="btn primary public-model-use" href={modelHref(connected,selected.id)}>Utiliser ce modèle <ArrowUpRight size={17}/></a>
       </div>
