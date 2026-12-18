@@ -234,3 +234,5 @@
 .cadence-in-site>p{font-size:14px}
 @media(max-width:900px){.website-gallery .one-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}}
 @media(max-width:650px){.website-gallery{width:calc(100% - 32px);padding-top:0}.website-gallery .one-gallery{gap:16px;margin-top:20px}.website-gallery .one-card-identity strong{font-size:19px}.website-gallery .one-card-meta strong{font-size:15px}.website-gallery .one-filter{gap:8px}}
+.app-shell .universal-model-gallery .family-card .one-card-meta strong,.website-gallery .universal-model-gallery .family-card .one-card-meta strong{font-size:clamp(21px,2.2vw,28px);font-weight:520;letter-spacing:-.035em}
+@media(max-width:650px){.app-shell .universal-model-gallery .family-card .one-card-meta strong,.website-gallery .universal-model-gallery .family-card .one-card-meta strong{font-size:20px}}

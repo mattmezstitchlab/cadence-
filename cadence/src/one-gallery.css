@@ -46,3 +46,20 @@
 @media(max-width:360px){.one-grid{grid-template-columns:minmax(0,1fr)}}
 
 .one-detail-preview p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+
+/* Six site purposes; optional variants only inside the selected purpose. */
+.universal-model-gallery .family-card .one-card-meta strong{font-size:clamp(19px,2.1vw,26px);font-weight:520;letter-spacing:-.03em}
+.universal-model-gallery .family-card .one-card-meta p{font-size:14px}
+.family-variants{display:grid;gap:12px}
+.family-variants details{border-top:1px solid var(--border);padding:10px 0}
+.family-variants summary{cursor:pointer;font-size:14px;font-weight:520}
+.family-variants details[open]>*:not(summary){margin-top:12px}
+.family-event-choice{display:grid;gap:6px;font-size:14px;font-weight:500}
+.family-event-choice select{width:100%;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--border);padding:10px;border-radius:8px;min-width:0}
+.family-variant-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.family-variant{display:grid;gap:6px;text-align:left;overflow:hidden;padding:5px;border:1px solid var(--border);border-radius:8px;background:var(--surface);min-width:0}
+.family-variant img{width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:4px}
+.family-variant strong{font-size:13px;font-weight:500;overflow-wrap:anywhere}
+.family-variant[aria-pressed=true]{border-color:#111;box-shadow:0 0 0 1px #111}
+.family-variant:hover{background:var(--soft)}
+@media(max-width:650px){.family-variant-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.universal-model-gallery .family-card .one-card-meta p{font-size:12px}}
