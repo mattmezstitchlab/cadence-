@@ -44,6 +44,7 @@ const teamNav = [
   ['hors-ligne', 'Hors connexion'],
 ] as const;
 
+// eslint-disable-next-line react-refresh/only-export-components -- shared by the landing selector and the desks
 export function navFor(role: DeskRole) {
   if (role === 'provider') return providerNav;
   if (role === 'team') return teamNav;
@@ -184,7 +185,7 @@ function ProviderPane({ plan, section }: { plan: Plan; section: string }) {
   }
   if (section === 'prestations') return <section className="panel field-card"><h3>Prestation</h3><p>{mine.role}</p><p>Liée à {plan.title}.</p></section>;
   if (section === 'contrats') return <section className="panel field-card"><h3>Contrats</h3><p>Aucun contrat d’un autre professionnel n’est chargé. Le vôtre n’est pas déposé sur cet essai.</p></section>;
-  if (section === 'paiements') return <section className="panel field-card"><h3>Paiements</h3><p>Uniquement vos lignes. Engagé {ledger.committed} {ledger.currency}, payé {ledger.paid} {ledger.currency}.</p>{ledger.lines.map((line) => <div className="m-ledger-row" key={line.id}><span>{line.name}</span><b>{line.final ?? line.estimate} {ledger.currency}</b></div>)}<p className="desk-note">Aucun paiement n’est exécuté.</p></section>;
+  if (section === 'paiements') return <section className="panel field-card"><h3>Paiements</h3><p>Uniquement vos lignes. Engagé {ledger.committed} {ledger.currency}, payé {ledger.paid} {ledger.currency}.</p>{ledger.lines.map((line: { id: string; name: string; final: number | null; estimate: number }) => <div className="m-ledger-row" key={line.id}><span>{line.name}</span><b>{line.final ?? line.estimate} {ledger.currency}</b></div>)}<p className="desk-note">Aucun paiement n’est exécuté.</p></section>;
   if (section === 'documents') return <section className="panel field-card"><h3>Documents</h3><p>Aucun document ne vous est ouvert.</p></section>;
   if (section === 'missions') return <section className="panel field-card"><h3>Missions</h3>{missions.map((mission) => <p key={mission.id}>{mission.name}</p>)}</section>;
   return <div><h3 className="desk-event">Jour J · {mine.location || plan.venue}</h3><Rows moments={views.provider.filter((moment) => moment.start === 900 || moment.coverage)} /></div>;
