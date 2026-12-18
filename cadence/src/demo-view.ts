@@ -1,4 +1,5 @@
 import { defaultSite, projectSite } from '../server/site.js';
+import { isGuestMoment } from './four-views.js';
 import type { Room } from './management';
 import type { Plan } from './model';
 
@@ -20,7 +21,7 @@ export function participantView(plan: Plan, room: Room, phase: 'before' | 'day' 
       title: plan.title,
       date: plan.date,
       venue: plan.venue,
-      moments: plan.moments.map((moment) => ({ ...moment, public: moment.day === 0 })),
+      moments: plan.moments.map((moment) => ({ ...moment, public: isGuestMoment(moment.name) })),
       providers: plan.providers.map((provider) => ({ ...provider, directory: false })),
       book: {
         ...plan.book,

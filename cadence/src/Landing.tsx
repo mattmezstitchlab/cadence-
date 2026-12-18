@@ -605,7 +605,7 @@ function ShowcaseExperience() {
             </div>
           </div>
         )}
-        <p className="showcase-footnote">Interface réelle en lecture seule · données de démonstration locales, aucune donnée privée.</p>
+        <p className="showcase-footnote">Interface réelle en lecture seule · données de démonstration locales, aucune donnée privée. Le passage d’un rôle à l’autre n’existe que dans cette démonstration.</p>
       </div>
     </div>
   );

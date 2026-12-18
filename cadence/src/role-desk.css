@@ -1,15 +1,11 @@
-.role-desk { color: #1c1c1a; background: #f7f4ef; min-height: 100%; }
-.desk-boundary, .desk-state, .desk-kicker { font-family: system-ui, sans-serif; font-size: 12px; line-height: 1.4; }
-.desk-boundary { margin: 0; padding: 10px 16px; background: #f3e7c8; }
-.desk-bar { padding: 12px 16px 0; }
-.desk-bar > p { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
-.desk-bar nav { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; }
-.desk-bar button { min-height: 36px; border: 0; border-bottom: 2px solid transparent; background: transparent; white-space: nowrap; font: inherit; font-size: 14px; }
-.desk-bar button[aria-current='page'] { border-color: #1c1c1a; }
-.desk-body { padding: 8px 16px 24px; }
-.desk-card h2 { font-size: 28px; font-weight: 500; margin: 8px 0; }
-.desk-card p, .desk-card li { font-family: system-ui, sans-serif; line-height: 1.45; }
-.desk-phases { display: flex; gap: 8px; margin-bottom: 12px; }
+.role-desk .topbar { position: sticky; top: 0; }
+.role-desk .nav-tabs { overflow-x: auto; }
+.role-desk .nav-tabs button { min-height: 44px; }
+.desk-boundary, .desk-note, .desk-event { font-family: system-ui, sans-serif; }
+.desk-boundary { margin: 0; padding: 10px 16px; background: #f3e7c8; font-size: 12px; }
+.desk-event { margin: 12px 0; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+.desk-note { font-size: 13px; opacity: 0.75; }
+.desk-phases { display: flex; gap: 8px; margin: 0 0 12px; }
 .desk-phases button { min-height: 36px; padding: 0 12px; border: 1px solid #cfcabd; background: #fff; }
 .desk-phases button[aria-pressed='true'] { background: #1c1c1a; color: #fff; }
-.desk-state { padding: 24px 16px; }
+.desk-state { padding: 24px 0; }
