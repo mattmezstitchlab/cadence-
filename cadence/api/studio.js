@@ -1,7 +1,7 @@
 import supabase from './db-client.js';
 import { account } from '../server/identity.js';
 import { applyApiHeaders } from '../server/http.js';
-import { createStudioDraft,normalizeStudioDraft,studioTemplate } from '../server/studio-document.js';
+import { createStudioDraft,normalizeStudioDraft,studioTemplate,studioModel } from '../server/studio-document.js';
 import { randomUUID } from 'node:crypto';
 import { resolveSharedContent } from '../server/shared-content.js';
 
@@ -27,8 +27,12 @@ export default async function studio(req,res){
     const shared=await resolveSharedContent(supabase,owner.id,data.draft);
     return res.status(200).json({...result(data),sharedRecords:shared.records});
    }
-   const {data,error}=await table().select('id,template,revision,updated_at,title:draft->>title').eq('owner_id',owner.id).order('updated_at',{ascending:false}).range(0,199);
-   check(error);return res.status(200).json((data||[]).map(r=>({id:r.id,template:r.template,revision:r.revision,updated_at:r.updated_at,title:r.title||r.draft?.title||''})));
+   const {data,error}=await table().select('id,template,revision,updated_at,title:draft->>title,linked_event_id:draft->>linkedEventId').eq('owner_id',owner.id).order('updated_at',{ascending:false}).range(0,199);
+   check(error);return res.status(200).json((data||[]).map(r=>{
+    const model=studioModel(r.template?.id);
+    const kind=model?.universe==='boutique'?'shop':model&&(model.group==='metiers'||['professionnel','artiste','association','entreprise','culture'].includes(model.universe))?'activity':'site';
+    return {id:r.id,template:r.template,revision:r.revision,updated_at:r.updated_at,title:r.title||r.draft?.title||'',kind,modelName:model?.name||'',cover:model?.cover||'',linkedEventId:r.linked_event_id||r.draft?.linkedEventId||''};
+   }));
   }
   if(req.method==='POST'){
    const template=studioTemplate(req.body?.template);

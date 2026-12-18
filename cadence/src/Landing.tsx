@@ -22,7 +22,7 @@ import { cachedLaunch, deskBase, hasLocal } from './offline';
 import { publicFormats } from './catalog';
 import { previewCategories, previewMoments, previewTasks, previewTracks } from './preview-data';
 import { browserAuth } from './session';
-import { accountHref, eventStartHref, validEventIntent } from './landing-routing.js';
+import { accountHref, eventStartHref, validEventIntent, galleryHref } from './landing-routing.js';
 import type { PreviewFeature } from './landing-routing.js';
 import { RoleDesk, MinisiteSlide } from './RoleDesks';
 import { LandingDock } from './OneDock';
@@ -764,7 +764,7 @@ export function Landing() {
       : entry.id === 'professionnels'
         ? (connected ? '/#bureau' : accountHref())
         : entry.id === 'sites-internet'
-        ? (connected ? '/#modeles' : accountHref(undefined,'modeles'))
+        ? galleryHref(connected,'site')
         : entry.id === 'participants'
         ? `https://lemondeaime.com/point-zero/#${entry.id}`
         : `https://lemondeaime.com/#${entry.id}`;
@@ -902,7 +902,7 @@ export function Landing() {
           <a href="#accueil">Retour en haut ↑</a>
         </div>
       </footer>
-      <LandingDock enter={enter} models={connected?'/#modeles':accountHref(undefined,'modeles')} create={create}/>
+      <LandingDock connected={connected} enter={enter} models={connected?'/#modeles':accountHref(undefined,'modeles')} create={create}/>
     </div>
   );
 }

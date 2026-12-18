@@ -8,7 +8,10 @@ import { eventCapabilities } from './capabilities';
 import { OneDock, type DockZone } from './OneDock';
 import './studio-site.css';
 
-import StudioSpaces from './StudioSpaces';
+import StudioSpaces, { type SpaceIndexState } from './StudioSpaces';
+import type { SpaceEntry } from './space-index';
+import { readAccountIdentity } from './identity-account';
+import type { Identity } from './identity';
 
 const uid=()=>crypto.randomUUID();
 function Preview({draft,modelId,page,preview,select,sharedRecords}:{draft:StudioDraft;modelId:string;page:string;preview:boolean;select:(id:string)=>void;sharedRecords:ContentRecord[]}){
@@ -56,6 +59,9 @@ function SiteEditor({space,back,onDirty,plans,visit}:{space:StudioSpace;back:()=
  const [collection,setCollection]=useState('services');
  const [message,setMessage]=useState('');
  const [saving,setSaving]=useState(false);
+ const [identityCandidate,setIdentityCandidate]=useState<Identity|null>(null);
+ const [identityLoading,setIdentityLoading]=useState(false);
+ const [identityNotice,setIdentityNotice]=useState('');
  const lock=useRef(false);
  const dirty=JSON.stringify(stored.draft)!==JSON.stringify(draft);
  const model=studioModel(stored.template.id);
@@ -83,6 +89,16 @@ function SiteEditor({space,back,onDirty,plans,visit}:{space:StudioSpace;back:()=
  async function save(){
   if(lock.current||!dirty)return;lock.current=true;setSaving(true);setMessage('');
   try{const saved=await request<StudioSpace>('studio','PUT',{id:stored.id,revision:stored.revision,draft});setStored(saved);setDraft(saved.draft);mergeRecords(saved.sharedRecords||[]);setMessage('Enregistré.');}catch(e){setMessage(errText(e));}finally{lock.current=false;setSaving(false);}
+ }
+ async function prepareIdentity(){
+  setIdentityLoading(true);setIdentityNotice('');
+  try{const {card}=await readAccountIdentity();setIdentityCandidate(card);if(!card)setIdentityNotice('Créez votre carte dans Mes espaces.');}
+  catch(e){setIdentityNotice(errText(e));}finally{setIdentityLoading(false);}
+ }
+ function applyIdentity(){
+  if(!identityCandidate)return;
+  patch({title:identityCandidate.name,subtitle:[identityCandidate.activity,identityCandidate.city].filter(Boolean).join(' · '),intro:identityCandidate.bio});
+  setIdentityCandidate(null);setIdentityNotice('Carte reprise dans ce brouillon. Enregistrez pour conserver les modifications.');
  }
  function showPreview(){
   if(!preview&&!activePage.visible){setPage(draft.pages.find(p=>p.visible)!.id);setSelection('');}
@@ -116,6 +132,9 @@ function SiteEditor({space,back,onDirty,plans,visit}:{space:StudioSpace;back:()=
     <fieldset disabled={saving} className="studio-fields">
     {panel==='me'?<>
      <h2>Mon espace</h2>
+     <button type="button" className="btn" disabled={identityLoading||saving} onClick={()=>void prepareIdentity()}>{identityLoading?'Ouverture de la carte…':'Reprendre ma carte universelle'}</button>
+     {identityCandidate&&<div className="panel identity-review"><strong>{identityCandidate.name}</strong><p>{[identityCandidate.activity,identityCandidate.city].filter(Boolean).join(' · ')}</p><p>{identityCandidate.bio}</p><p className="studio-muted">Remplacer le nom, l’activité/ville et la présentation de ce site secret. Les rubriques et les contenus restent inchangés.</p><div className="studio-actions"><button type="button" className="btn primary" onClick={applyIdentity}>Reprendre ces informations</button><button type="button" className="btn" onClick={()=>setIdentityCandidate(null)}>Annuler</button></div></div>}
+     {identityNotice&&<p role="status" className="studio-muted">{identityNotice}</p>}
      <label>Nom du site<input value={draft.title} maxLength={100} onChange={e=>patch({title:e.target.value})}/></label>
      <label>Activité / ville<input value={draft.subtitle} maxLength={200} onChange={e=>patch({subtitle:e.target.value})}/></label>
      <label>Présentation<textarea value={draft.intro} maxLength={3000} rows={4} onChange={e=>patch({intro:e.target.value})}/></label>
@@ -143,12 +162,12 @@ function SiteEditor({space,back,onDirty,plans,visit}:{space:StudioSpace;back:()=
  </section>;
 }
 
-export default function StudioSite({id,open,back,create,onDirty,plans,visit}:{id:string;open:(id:string)=>void;back:()=>void;create:()=>void;onDirty:(dirty:boolean)=>void;plans:Plan[];visit:(id:string,tab:Tab)=>void}){
+export default function StudioSite({id,index,openSpace,back,create,onDirty,plans,visit}:{id:string;index:SpaceIndexState;openSpace:(space:SpaceEntry)=>void;back:()=>void;create:()=>void;onDirty:(dirty:boolean)=>void;plans:Plan[];visit:(id:string,tab:Tab)=>void}){
  const [space,setSpace]=useState<StudioSpace|null>(null);
  const [problem,setProblem]=useState('');
  const [attempt,setAttempt]=useState(0);
  useEffect(()=>{if(!id)return;let live=true;request<StudioSpace>('studio?id='+encodeURIComponent(id)).then(v=>{if(live)setSpace(v);}).catch(e=>{if(live)setProblem(errText(e));});return()=>{live=false;};},[id,attempt]);
- if(!id)return <section className="office-home"><div className="office-heading"><h1>Mes sites</h1><button className="btn" onClick={back}>Mes espaces</button></div><StudioSpaces open={open} create={create}/></section>;
+ if(!id)return <section className="office-home"><div className="office-heading"><h1>Mes sites</h1><button className="btn" onClick={back}>Mes espaces</button></div><StudioSpaces index={index} open={openSpace} create={create} visit={visit}/></section>;
  if(problem)return <div className="panel studio-notice"><p role="alert">{problem}</p><button className="btn" onClick={()=>{setProblem('');setAttempt(n=>n+1);}}>Réessayer</button><button className="btn" onClick={back}>Mes espaces</button></div>;
  if(!space)return <p role="status">Chargement du Studio…</p>;
  return <SiteEditor space={space} back={back} onDirty={onDirty} plans={plans} visit={visit}/>;

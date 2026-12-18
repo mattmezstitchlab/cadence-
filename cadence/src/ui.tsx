@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode, CSSProperties } from 'react';
+import { spaceLabels, type SpaceEntry } from './space-index';
 import {
   Aperture,
   BadgeCheck,
@@ -563,6 +564,7 @@ export function Header({
   open,
   readOnly,
   showCommunication = false,
+  spaces,activeSpaceKey,openSpace,
 }: {
   plans: Plan[];
   active?: Plan;
@@ -573,6 +575,7 @@ export function Header({
   open: Controls['open'];
   readOnly: boolean;
   showCommunication?: boolean;
+  spaces?:SpaceEntry[];activeSpaceKey?:string;openSpace?:(space:SpaceEntry)=>void;
 }) {
   function nav(id: Tab, label: string, Icon: LucideIcon) {
     return (
@@ -628,9 +631,13 @@ export function Header({
                     <button className="menu-item" onClick={() => { navigate('modeles'); close(); }}><Globe size={18}/>Découvrir les modèles</button>
                     <button className="menu-item" onClick={()=>{navigate('studio');close();}}><Globe size={18}/>Mes sites</button>
                     <button className="menu-item" onClick={()=>{navigate('contenus');close();}}><ClipboardList size={18}/>Mes contenus</button>
-                    <div className="menu-label">Mes événements</div>
+                    <div className="menu-label">Mes espaces</div>
                     <div className="event-choices">
-                      {plans.map((p) => (
+                      {spaces&&openSpace?spaces.map(space=><button className="event-choice" key={space.key} onClick={()=>{openSpace(space);close();}}>
+                          {space.cover?<img alt="" src={space.cover}/>:<Globe size={27}/>}
+                          <span className="min-w-0 flex-1"><strong className="block truncate">{space.title}</strong><small>{spaceLabels[space.kind]}{space.engine==='studio'?' · Secret':space.date?' · '+displayDate(space.date,'short'):''}</small></span>
+                          {activeSpaceKey===space.key&&<Check size={17} className="accent"/>}
+                        </button>):plans.map((p) => (
                         <button
                           className="event-choice"
                           key={p.id}
@@ -652,12 +659,12 @@ export function Header({
                     <button
                       className="menu-item accent"
                       onClick={() => {
-                        open({ kind: 'event', action: 'create' });
+                        navigate('modeles');
                         close();
                       }}
                     >
                       <Plus />
-                      Nouvel événement
+                      Créer un espace
                     </button>
                   </>
                 )}

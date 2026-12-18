@@ -1,22 +1,30 @@
-import { useEffect, useState } from 'react';
-import { ArrowUpRight, Plus } from 'lucide-react';
-import { studioModel, type StudioTemplate } from '../server/studio-document.js';
-import { errText, request } from './model';
-import './studio-site.css';
+import { ArrowUpRight, Globe, Plus } from 'lucide-react';
+import type { SpaceEntry } from './space-index';
+import { spaceLabels } from './space-index';
+import { displayDate, type Tab } from './model';
+import { eventCapabilities } from './capabilities';
 
-type Summary={id:string;template:StudioTemplate;title:string;revision:number;updated_at:string};
-export default function StudioSpaces({open,create,query=''}:{open:(id:string)=>void;create:()=>void;query?:string}){
- const [rows,setRows]=useState<Summary[]|null>(null);
- const [error,setError]=useState('');
- const [attempt,setAttempt]=useState(0);
- useEffect(()=>{let live=true;request<Summary[]>('studio').then(v=>{if(live)setRows(v);}).catch(e=>{if(live)setError(errText(e));});return()=>{live=false;};},[attempt]);
- if(error)return <div className="panel studio-notice"><p role="alert">{error}</p><button className="btn" onClick={()=>{setError('');setRows(null);setAttempt(n=>n+1);}}>Réessayer</button></div>;
- if(!rows)return <p role="status">Chargement des sites…</p>;
- const visible=rows.filter(s=>(s.title+' '+(studioModel(s.template.id)?.name||'')).toLowerCase().includes(query.trim().toLowerCase()));
- return <div className="office-grid">
-  {visible.map(s=><article className="panel studio-space-card" key={s.id}><img src={studioModel(s.template.id)?.cover} alt="" loading="lazy"/><div><h2>{s.title}</h2><p>{studioModel(s.template.id)?.name} · Secret</p><button className="btn" onClick={()=>open(s.id)}>Ouvrir le Studio <ArrowUpRight size={16}/></button></div></article>)}
-  {!rows.length&&<div className="panel office-empty"><h2>Créer votre site</h2><p>Une composition et les contenus de votre carte, à personnaliser dans le Studio.</p><button className="btn primary" onClick={create}><Plus size={16}/>Choisir un modèle</button></div>}
-  {!!rows.length&&!visible.length&&<p>Aucun site ne correspond à la recherche.</p>}
+export type SpaceIndexState={spaces:SpaceEntry[];loading:boolean;error:string;retry:()=>void};
+export function SpaceCards({spaces,open,visit}:{spaces:SpaceEntry[];open:(space:SpaceEntry)=>void;visit:(id:string,tab:Tab)=>void}){
+ return <div className="office-grid universal-space-grid">
+   {spaces.map(space=><article className="panel universal-space" key={space.key}>
+     <button type="button" className="universal-space-cover" onClick={()=>open(space)} aria-label={'Ouvrir '+space.title}>
+       {space.cover?<img src={space.cover} alt="" loading="lazy"/>:<Globe size={30}/>}
+       <span>{spaceLabels[space.kind]}{space.engine==='studio'?' · Secret':''}</span>
+     </button>
+     <div className="universal-space-info">
+       <div className="office-space-title"><div><h2>{space.title}</h2><p>{space.description}{space.date?' · '+displayDate(space.date,'short'):''}{space.venue?' · '+space.venue:''}</p></div><button className="btn" onClick={()=>open(space)} aria-label={'Ouvrir le Studio de '+space.title}><ArrowUpRight size={18}/></button></div>
+       {space.linkedEvent&&<button className="btn linked-space" onClick={()=>visit(space.linkedEvent!.id,'site')}>Événement lié : {space.linkedEvent.title}<ArrowUpRight size={14}/></button>}
+       {space.linkedUnavailable&&<p className="muted">Événement lié indisponible</p>}
+       {space.engine==='event'&&<div className="office-modules">{eventCapabilities.filter(cap=>cap.id!=='site').map(cap=><button key={cap.id} className="btn" onClick={()=>visit(space.id,cap.tab)}>{cap.label}</button>)}</div>}
+     </div>
+   </article>)}
  </div>;
 }
-
+export function SpaceIndexStatus({index}:{index:SpaceIndexState}){
+ return <>{index.loading&&<p role="status">Ouverture des espaces Studio…</p>}{index.error&&<div className="panel studio-notice"><p role="alert">Les sites ne sont pas disponibles : {index.error}</p><button className="btn" onClick={index.retry}>Réessayer</button></div>}</>;
+}
+export default function StudioSpaces({index,open,create,visit}:{index:SpaceIndexState;open:(space:SpaceEntry)=>void;create:()=>void;visit:(id:string,tab:Tab)=>void}){
+ const spaces=index.spaces.filter(s=>s.engine==='studio');
+ return <><SpaceIndexStatus index={index}/><SpaceCards spaces={spaces} open={open} visit={visit}/>{!spaces.length&&!index.loading&&!index.error&&<div className="panel office-empty"><h2>Créer votre site</h2><button className="btn primary" onClick={create}><Plus size={16}/>Choisir un modèle</button></div>}</>;
+}

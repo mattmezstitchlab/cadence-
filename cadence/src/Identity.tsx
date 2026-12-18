@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Upload, CreditCard, Pencil } from 'lucide-react';
+import { Download, Upload, CreditCard, Pencil, ArrowUpRight } from 'lucide-react';
 import { identityFromExchange, importedIdentityId, identityExchange, identityLimits, emptyIdentity, type Identity, type IdentityFields } from './identity';
 import { readAccountIdentity, saveAccountIdentity } from './identity-account';
 
-export function IdentityCard() {
+export function IdentityCard({discover}:{discover:()=>void}) {
   const [owner,setOwner] = useState('');
   const [card,setCard] = useState<Identity|null>(null);
   const [fields,setFields] = useState<IdentityFields>(emptyIdentity);
@@ -72,6 +72,7 @@ export function IdentityCard() {
           <div className="identity-actions"><button className="btn primary" disabled={busy}>Enregistrer ma carte</button>
           <button className="btn" type="button" disabled={busy} onClick={()=>{setFields(card||emptyIdentity);setImportId(undefined);setEditing(false);setProblem('');setNotice('');}}>Annuler</button></div>
         </form> : <button className="btn" onClick={()=>setEditing(true)}><Pencil size={16}/>{card?'Modifier ma carte':'Créer ma carte'}</button>}
+        {card&&!editing&&<button className="btn primary identity-discover" onClick={discover}>Découvrir les modèles avec ma carte<ArrowUpRight size={17}/></button>}
         <div className="identity-actions">
           <input ref={fileInput} hidden type="file" accept=".json,application/json" onChange={e=>{void importCard(e.target.files?.[0]);e.target.value='';}} />
           <button className="btn" disabled={busy} onClick={()=>fileInput.current?.click()}><Upload size={16}/>Importer ma carte publique AIME</button>

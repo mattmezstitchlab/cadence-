@@ -71,7 +71,7 @@ test('isolated DB: migrations, two accounts, linked sites, edits, archive, revis
    assert.ok(allowed.has(table));let filters=[],action='select',payload,selection='*',orders=[],range;
    const finish=async single=>{
     const params=[];const param=v=>{params.push(v);return '$'+params.length;};
-    const proj=selection==='*'?'*':selection.split(',').map(s=>s==='title:draft->>title'?"draft->>'title' as title":ident(s)).join(',');
+    const proj=selection==='*'?'*':selection.split(',').map(s=>s==='title:draft->>title'?"draft->>'title' as title":s==='linked_event_id:draft->>linkedEventId'?"draft->>'linkedEventId' as linked_event_id":ident(s)).join(',');
     let sql;
     if(action==='insert'){sql='insert into public.'+table+' ('+Object.keys(payload).map(ident).join(',')+') values ('+Object.values(payload).map(param).join(',')+') returning '+proj;}
     else{
@@ -101,6 +101,13 @@ test('isolated DB: migrations, two accounts, linked sites, edits, archive, revis
    assert.equal(saved.status,200,JSON.stringify(saved.body));sites.push(saved.body);assert.equal(saved.body.sharedRecords[0].id,item.id);
   }
   const foreign=await call(studio,'POST','b','',{template:ref,reuseIdentity:false});
+  const index=await call(studio,'GET','a','');
+  assert.equal(index.status,200);assert.equal(index.body.length,2);
+  assert.ok(index.body.every(row=>row.linkedEventId==='own_event'&&row.modelName&&row.cover.startsWith('/images/one/')&&!('draft' in row)&&!('owner_id' in row)));
+  const otherIndex=await call(studio,'GET','b','');
+  assert.equal(otherIndex.status,200);assert.equal(otherIndex.body.length,1);
+  assert.equal(otherIndex.body[0].linkedEventId,'');
+
   assert.equal((await call(studio,'PUT','b','',{id:foreign.body.id,revision:1,draft:{...foreign.body.draft,sharedCollections:{services:[item.id]}}})).status,400);
   assert.equal((await call(studio,'PUT','a','',{id:sites[0].id,revision:2,draft:{...sites[0].draft,linkedEventId:'other_event'}})).status,400);
   assert.equal((await call(studio,'PUT','a','',{id:sites[0].id,revision:2,draft:{...sites[0].draft,sharedCollections:{media:[item.id]}}})).status,400);

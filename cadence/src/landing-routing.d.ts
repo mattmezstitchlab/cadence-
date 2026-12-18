@@ -5,3 +5,7 @@ export function eventStartHref(connected: boolean, formatId?: string): string;
 export function accountHref(formatId?: string, destination?: string | null): string;
 export function postAuthHref(formatId?: string | null, destination?: string | null): string;
 export function validEventIntent(value: string | null | undefined, formatIds: readonly string[]): string | undefined;
+
+export function galleryRoute(intent?:import('./model-filter').Intent):string;
+export function galleryIntent(hash:string):import('./model-filter').Intent|null;
+export function galleryHref(connected:boolean,intent?:import('./model-filter').Intent):string;

@@ -330,6 +330,10 @@ try {
     const attached=await json(studioUrl,{method:'PUT',headers:auth,body:JSON.stringify({id:site.id,revision:1,draft:{...site.draft,sharedCollections:{services:[record.body.id]},linkedEventId:event.id}})});
     check('site HTTP links a single library ID and an owned native event',attached.status===200&&attached.body.sharedRecords[0]?.id===record.body.id&&attached.body.draft.collections.services.length===0,JSON.stringify(attached.body));
   }
+  const unifiedIndex=await json(studioUrl,{headers:auth});
+  check('unified private index lists original linked sites without draft or owner fields',unifiedIndex.status===200&&unifiedIndex.body.length===2&&unifiedIndex.body.every(row=>row.linkedEventId===event.id&&row.cover.startsWith('/images/one/')&&!('draft' in row)&&!('owner_id' in row)),JSON.stringify(unifiedIndex.body));
+  const otherIndex=await json(studioUrl,{headers:studioOther});
+  check('unified index stays within the authenticated owner',otherIndex.status===200&&otherIndex.body.length===0);
   const badLink=await json(studioUrl,{method:'PUT',headers:auth,body:JSON.stringify({id:twoSites[0].id,revision:2,draft:{...twoSites[0].draft,linkedEventId:'other-event'}})});
   check('site HTTP rejects another account event',badLink.status===400);
   const revised=await json(contentUrl,{method:'PUT',headers:auth,body:JSON.stringify({...record.body,title:'Cocktail et soirée'})});

@@ -21,7 +21,7 @@ const pageSize=24;
 function ModelDetail({model,card,formats,close,choose,openStudio}:{model:OneModel;card:Identity|null;formats:Format[];close:()=>void;choose:(selection:TemplateSelection)=>void;openStudio:(id:string)=>void}) {
   const choices=templateOptions(model.id).filter(o=>formats.some(f=>f.id===o.formatId));
   const [occasion,setOccasion]=useState(choices[0]?.occasion||'');
-  const [reuse,setReuse]=useState(false);
+  const [reuse,setReuse]=useState(!!card);
   const [creating,setCreating]=useState(false);
   const [problem,setProblem]=useState('');
   const canCreateSite=!!studioModel(model.id);
@@ -51,17 +51,17 @@ function ModelDetail({model,card,formats,close,choose,openStudio}:{model:OneMode
       {target?<form className="one-create" onSubmit={e=>{e.preventDefault();choose({template:{id:model.id,version:model.version,occasion:target.occasion},formatId:target.formatId,story:reuse&&card?identityPresentation(card):''});}}>
         {choices.length>1&&<label>Type d’événement<select value={occasion} onChange={e=>setOccasion(e.target.value)}>{choices.map(o=><option key={o.occasion} value={o.occasion}>{choiceLabel(formats,o.occasion)}</option>)}</select></label>}
         <p className="form-note">Format CADENCE : {formatLabel(formats,target.formatId)}. Les rubriques compatibles sont adaptées au mini-site existant; la couverture est proposée dans le Studio. Aucune date, aucun invité ni contenu d’exemple n’est ajouté.</p>
-        {card&&<label className="check-label"><input type="checkbox" checked={reuse} onChange={e=>setReuse(e.target.checked)}/>Reprendre la présentation de ma carte dans le brouillon privé</label>}
-        <button className="btn primary" type="submit">Utiliser ce modèle <ArrowUpRight size={17}/></button>
-      </form>:canCreateSite?<form className="one-create" onSubmit={e=>{e.preventDefault();void createSite();}}><p className="form-note">Un site secret, avec les pages et les rubriques du modèle. Les collections sont vides; les fonctions de réservation, de paiement et de publication ne sont pas activées.</p>{card&&<label className="check-label"><input type="checkbox" checked={reuse} disabled={creating} onChange={e=>setReuse(e.target.checked)}/>Reprendre la présentation de ma carte</label>}{problem&&<p role="alert">{problem}</p>}<button className="btn primary" type="submit" disabled={creating}>{creating?'Création…':'Utiliser ce modèle'} <ArrowUpRight size={17}/></button></form>:<div className="one-unavailable"><strong>Composition indisponible</strong><p>Ce format ne peut pas être créé actuellement.</p></div>}
+        {card&&<label className="check-label"><input type="checkbox" checked={reuse} onChange={e=>setReuse(e.target.checked)}/>Reprendre la présentation de ma carte dans ce brouillon privé</label>}
+        <button className="btn primary" type="submit">{reuse&&card?'Utiliser ce modèle avec ma carte':'Utiliser ce modèle'} <ArrowUpRight size={17}/></button>
+      </form>:canCreateSite?<form className="one-create" onSubmit={e=>{e.preventDefault();void createSite();}}><p className="form-note">Un site secret, avec les pages et les rubriques du modèle. Les collections sont vides; les fonctions de réservation, de paiement et de publication ne sont pas activées.</p>{card&&<label className="check-label"><input type="checkbox" checked={reuse} disabled={creating} onChange={e=>setReuse(e.target.checked)}/>Reprendre les informations de ma carte dans ce site secret</label>}{problem&&<p role="alert">{problem}</p>}<button className="btn primary" type="submit" disabled={creating}>{creating?'Création…':reuse&&card?'Utiliser ce modèle avec ma carte':'Utiliser ce modèle'} <ArrowUpRight size={17}/></button></form>:<div className="one-unavailable"><strong>Composition indisponible</strong><p>Ce format ne peut pas être créé actuellement.</p></div>}
     </div>
   </Dialog>;
 }
 
-export default function OneGallery({formats,back,choose,openStudio}:{formats:Format[];back:()=>void;choose:(selection:TemplateSelection)=>void;openStudio:(id:string)=>void}) {
+export default function OneGallery({formats,back,choose,openStudio,initialIntent}:{initialIntent:Intent;formats:Format[];back:()=>void;choose:(selection:TemplateSelection)=>void;openStudio:(id:string)=>void}) {
   const [card,setCard]=useState<Identity|null>(null);
   const [loaded,setLoaded]=useState(false);
-  const [intent,setIntent]=useState<Intent>('all');
+  const [intent,setIntent]=useState<Intent>(initialIntent);
   const [universe,setUniverse]=useState('');
   const [query,setQuery]=useState('');
   const [limit,setLimit]=useState(pageSize);

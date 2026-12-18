@@ -1,4 +1,14 @@
 const GENERIC_EVENT = '1';
+const CREATION_INTENTS = new Set(['event','site','activity','shop']);
+export function galleryRoute(intent='all') { return CREATION_INTENTS.has(intent)?'modeles/'+intent:'modeles'; }
+export function galleryIntent(hash) {
+ const route=hash.replace(/^#\/?/,'');
+ if(route==='modeles')return 'all';
+ const match=/^modeles\/([a-z]+)$/.exec(route);
+ return match&&CREATION_INTENTS.has(match[1])?match[1]:null;
+}
+function galleryDestination(destination){return typeof destination==='string'&&galleryIntent('#'+destination)!==null?destination:null;}
+export function galleryHref(connected,intent='all'){const route=galleryRoute(intent);return connected?'/#'+route:accountHref(undefined,route);}
 const WORKSPACE_TABS = new Set(['contenus', 'studio', 'modeles', 'bureau', 'agenda', 'planning', 'prestataires', 'invites', 'budget', 'taches', 'site', 'communication']);
 const PREVIEW_FEATURES = new Set([
   'planning',
@@ -25,7 +35,7 @@ export function isRootLanding(pathname, search, hash) {
   if (params.get('espace') === 'participant' || params.get('espace') === 'prestataire' || params.get('espace') === 'equipe') return false;
   if (params.has('musique') || params.has('dj')) return false;
   const route = hash.replace(/^#\/?/, '');
-  return !WORKSPACE_TABS.has(route) && !/^studio\/[0-9a-f-]{36}$/i.test(route);
+  return galleryIntent(hash)===null && !WORKSPACE_TABS.has(route) && !/^studio\/[0-9a-f-]{36}$/i.test(route);
 }
 
 function eventIntent(value) {
@@ -47,12 +57,12 @@ export function accountHref(formatId, destination) {
   const params = new URLSearchParams();
   params.set('compte', '');
   if (formatId) params.set('event', eventIntent(formatId));
-  else if (destination === 'modeles') params.set('destination', 'modeles');
+  else if (galleryDestination(destination)) params.set('destination', galleryDestination(destination));
   return `/?${params.toString()}`;
 }
 
 export function postAuthHref(formatId, destination) {
-  return formatId ? `/?creation=${encodeURIComponent(eventIntent(formatId))}` : destination === 'modeles' ? '/#modeles' : '/#bureau';
+  return formatId ? `/?creation=${encodeURIComponent(eventIntent(formatId))}` : galleryDestination(destination) ? '/#'+galleryDestination(destination) : '/#bureau';
 }
 
 export function validEventIntent(value, formatIds) {

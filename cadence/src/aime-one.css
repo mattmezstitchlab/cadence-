@@ -108,3 +108,18 @@
 .site-editor .one-dock .site-modes button{min-height:36px;border-radius:8px}
 .site-editor .one-dock input:not([type=checkbox],[type=radio]),.site-editor .one-dock textarea,.site-editor .one-dock select{max-width:100%;min-width:0}
 @media(max-width:650px){.landing .hero-photo{object-position:67% center}.landing .hero-shade{background:linear-gradient(90deg,#0008,#0004),linear-gradient(180deg,#0007,transparent 30%)}}
+/* One registry for every owned workspace, regardless of its underlying engine. */
+.app-shell .universal-space{padding:0;min-width:0;overflow:hidden;border:0;background:transparent}
+.universal-space-cover{display:grid;place-items:center;position:relative;width:100%;aspect-ratio:16/9;background:#f4f4f4;overflow:hidden;border-radius:8px;color:#5c5c5c}
+.universal-space-cover img{width:100%;height:100%;object-fit:cover;transition:transform .25s ease}
+.universal-space-cover:hover img{transform:scale(1.035)}
+.universal-space-cover span{position:absolute;bottom:10px;left:10px;max-width:calc(100% - 20px);padding:5px 9px;border-radius:4px;background:#fff;color:#111;font-size:12px}
+.universal-space-info{display:grid;gap:8px;padding:12px 0}
+.universal-space-info h2{font-size:20px;font-weight:510;letter-spacing:-.025em;overflow-wrap:anywhere}
+.universal-space-info .office-space-title{flex-wrap:nowrap;align-items:flex-start}
+.universal-space-info .office-space-title>div{min-width:0}
+.universal-space-info .office-modules .btn{min-height:32px;font-size:12px}
+.universal-space-info .linked-space{text-align:left;white-space:normal;justify-content:space-between}
+.office-quick-links{display:flex;flex-wrap:wrap;gap:8px}
+.identity-discover{white-space:normal;text-align:center}
+.one-dock .identity-review{display:grid;gap:8px;padding:12px;background:#f4f4f4;border:0;overflow-wrap:anywhere}
