@@ -167,11 +167,11 @@ function Workspace() {
     setProviderFilter('');
     setFocusId('');
   }
-  function select(id: string) {
+  function select(id: string, destination: Tab = 'planning') {
     if (lock.current) return;
     setActiveId(id);
     setLocal('actif', id);
-    navigate('planning');
+    navigate(destination);
     setDay(0);
     setPast([]);
     setFuture([]);
@@ -268,8 +268,8 @@ function Workspace() {
   async function create(event: Plan) {
     const result = await mutate('POST', { event });
     if (result) {
-      select(result.id);
-      setToast('Événement créé');
+      select(result.id, 'site');
+      setToast('Événement créé. Personnalisez votre site.');
     }
     return !!result;
   }
@@ -369,7 +369,7 @@ function Workspace() {
               {tab === 'budget' && !readOnly && <Budget {...control} />}
               {tab === 'taches' && <Tasks {...control} />}
               {tab === 'site' && !readOnly && (
-                <Minisite plan={plan} format={format} commit={commit} saving={saving} />
+                <Minisite key={plan.id} plan={plan} format={format} commit={commit} saving={saving} />
               )}
               {tab === 'communication' && !readOnly && <SupportRequest plan={plan} />}
             </>
