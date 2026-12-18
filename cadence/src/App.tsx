@@ -373,7 +373,7 @@ function Workspace() {
           showCommunication={!readOnly}
         />
         <main className="page-limit workspace">
-          {tab === 'modeles' && !readOnly ? <Suspense fallback={<p role="status">Chargement des modèles…</p>}><OneGallery key={creationKind} initialIntent={creationKind} formats={formats} back={()=>navigate('bureau')} choose={chooseTemplate} openStudio={openStudio}/></Suspense> : tab==='studio' && !readOnly ? <Suspense fallback={<p role="status">Chargement du Studio…</p>}><StudioSite key={studioId||'list'} id={studioId} index={spaceIndex} openSpace={openSpace} back={()=>navigate('bureau')} create={()=>discover('site')} onDirty={onStudioDirty} plans={plans} visit={select}/></Suspense> : tab==='contenus' && !readOnly ? <Suspense fallback={<p role="status">Chargement des contenus…</p>}><ContentLibrary back={()=>navigate('bureau')} onDirty={onStudioDirty}/></Suspense> : tab === 'bureau' && !readOnly ? <Office plans={plans} index={spaceIndex} navigate={navigate} visit={select} openSpace={openSpace} discover={discover}/> : plan && format ? (
+          {tab === 'modeles' && !readOnly ? <Suspense fallback={<p role="status">Chargement des modèles…</p>}><OneGallery key={creationKind} initialIntent={creationKind} formats={formats} choose={chooseTemplate} openStudio={openStudio}/></Suspense> : tab==='studio' && !readOnly ? <Suspense fallback={<p role="status">Chargement du Studio…</p>}><StudioSite key={studioId||'list'} id={studioId} index={spaceIndex} openSpace={openSpace} back={()=>navigate('bureau')} create={()=>discover('site')} onDirty={onStudioDirty} plans={plans} visit={select}/></Suspense> : tab==='contenus' && !readOnly ? <Suspense fallback={<p role="status">Chargement des contenus…</p>}><ContentLibrary back={()=>navigate('bureau')} onDirty={onStudioDirty}/></Suspense> : tab === 'bureau' && !readOnly ? <Office plans={plans} index={spaceIndex} visit={select} openSpace={openSpace} discover={discover}/> : plan && format ? (
             <>
               <Banner
                 plan={plan}
@@ -430,7 +430,7 @@ function Workspace() {
             </section>
           )}
         </main>
-        {!readOnly&&!(tab==='studio'&&studioId)&&!(tab==='site'&&plan)&&!modal&&<WorkspaceDock key={tab} navigate={navigate} create={()=>open({kind:'event',action:'create'})} hasEvent={!!eventContext} discover={discover}/>}
+        {!readOnly&&!(tab==='studio'&&studioId)&&!(tab==='site'&&plan)&&!modal&&<WorkspaceDock key={tab} navigate={navigate} create={()=>open({kind:'event',action:'create'})} hasEvent={!!eventContext} hasEvents={plans.length>0} discover={discover}/>}
         {modal && (plan || modal.kind === 'help' || (modal.kind === 'event' && modal.action === 'create')) && (
           <Editors
             {...control}

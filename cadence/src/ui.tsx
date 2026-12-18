@@ -602,7 +602,7 @@ export function Header({
     );
   }
   return (
-    <header className="topbar">
+    <header className={spaces?"topbar simple-topbar":"topbar"}>
       <div className="page-limit topbar-inner">
         <div className="brand-part">
           <button className="home-link" aria-label={readOnly ? "Cadence, planning" : "Cadence, mes espaces"} onClick={() => navigate(readOnly ? 'planning' : 'bureau')}>
@@ -617,7 +617,7 @@ export function Header({
                 panel="event-menu"
                 trigger={
                   <>
-                    <span className="large-trigger">Mes espaces</span>
+                    <span className="large-trigger">{spaces?.find(space=>space.key===activeSpaceKey)?.title||"Mes espaces"}</span>
                     <span className="small-trigger">
                       <Menu size={20} />
                     </span>
@@ -627,11 +627,11 @@ export function Header({
               >
                 {(close) => (
                   <>
-                    <button className="menu-item" onClick={() => { navigate('bureau'); close(); }}><UserRound size={18}/>Ma carte et mes espaces</button>
-                    <button className="menu-item" onClick={() => { navigate('modeles'); close(); }}><Globe size={18}/>Découvrir les modèles</button>
+                    <button className="menu-item" onClick={() => { navigate('bureau'); close(); }}><UserRound size={18}/>Mes espaces</button>
+                    {!spaces&&<><button className="menu-item" onClick={() => { navigate('modeles'); close(); }}><Globe size={18}/>Découvrir les modèles</button>
                     <button className="menu-item" onClick={()=>{navigate('studio');close();}}><Globe size={18}/>Mes sites</button>
-                    <button className="menu-item" onClick={()=>{navigate('contenus');close();}}><ClipboardList size={18}/>Mes contenus</button>
-                    <div className="menu-label">Mes espaces</div>
+                    <button className="menu-item" onClick={()=>{navigate('contenus');close();}}><ClipboardList size={18}/>Mes contenus</button></>}
+                    {!spaces&&<div className="menu-label">Mes espaces</div>}
                     <div className="event-choices">
                       {spaces&&openSpace?spaces.map(space=><button className="event-choice" key={space.key} onClick={()=>{openSpace(space);close();}}>
                           {space.cover?<img alt="" src={space.cover}/>:<Globe size={27}/>}
@@ -655,7 +655,7 @@ export function Header({
                         </button>
                       ))}
                     </div>
-                    <div className="menu-line" />
+                    {!spaces&&<><div className="menu-line" />
                     <button
                       className="menu-item accent"
                       onClick={() => {
@@ -665,7 +665,7 @@ export function Header({
                     >
                       <Plus />
                       Créer un espace
-                    </button>
+                    </button></>}
                   </>
                 )}
               </Popover>
@@ -674,7 +674,9 @@ export function Header({
         </div>
         {active && !readOnly && (
           <nav className="nav-tabs" aria-label="Sections">
-            {nav('site', 'Studio', Globe)}
+            {spaces?group('Travailler', CalendarDays, [
+              ['site','Studio',Globe],['agenda','Agenda',CalendarDays],['planning','Planning',CalendarDays],['taches','Tâches',ListChecks],['invites','Invités',UserRoundCheck],['prestataires','Prestataires',UsersRound],['budget','Budget',Wallet],...(showCommunication?[['communication','Communication',Printer] as [Tab,string,LucideIcon]]:[])
+            ]):<>{nav('site', 'Studio', Globe)}
             {group('Organiser', CalendarDays, [
               ['bureau', 'Mon bureau', CalendarDays],
               ['agenda', 'Mon agenda', CalendarDays],
@@ -686,13 +688,13 @@ export function Header({
               ['prestataires', 'Prestataires', UsersRound],
             ])}
             {nav('budget', 'Budget', Wallet)}
-            {showCommunication && nav('communication', 'Communication', Printer)}
+            {showCommunication && nav('communication', 'Communication', Printer)}</>}
           </nav>
         )}
         <div className="header-actions">
-          <a className="btn subtle" href="/#accueil">
+          {!spaces&&<a className="btn subtle" href="/#accueil">
             Accueil
-          </a>
+          </a>}
           {!readOnly && (
             <IconButton label="Guide de la grille" className="help-button" onClick={() => open({ kind: 'help' })}>
               <CircleHelp size={20} />
@@ -703,7 +705,7 @@ export function Header({
               <UserRound size={20} />
             </IconButton>
           )}
-          {active && !readOnly && active.providers.length > 0 && (
+          {active && !readOnly && !spaces && active.providers.length > 0 && (
             <>
               <span className="divider" />
               <button

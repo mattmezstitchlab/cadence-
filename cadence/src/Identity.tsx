@@ -71,13 +71,15 @@ export function IdentityCard({discover}:{discover:()=>void}) {
           </div>
           <div className="identity-actions"><button className="btn primary" disabled={busy}>Enregistrer ma carte</button>
           <button className="btn" type="button" disabled={busy} onClick={()=>{setFields(card||emptyIdentity);setImportId(undefined);setEditing(false);setProblem('');setNotice('');}}>Annuler</button></div>
-        </form> : <button className="btn" onClick={()=>setEditing(true)}><Pencil size={16}/>{card?'Modifier ma carte':'Créer ma carte'}</button>}
-        {card&&!editing&&<button className="btn primary identity-discover" onClick={discover}>Découvrir les modèles avec ma carte<ArrowUpRight size={17}/></button>}
-        <div className="identity-actions">
-          <input ref={fileInput} hidden type="file" accept=".json,application/json" onChange={e=>{void importCard(e.target.files?.[0]);e.target.value='';}} />
-          <button className="btn" disabled={busy} onClick={()=>fileInput.current?.click()}><Upload size={16}/>Importer ma carte publique AIME</button>
-          {card && !editing && <button className="btn" onClick={exportCard}><Download size={16}/>Exporter la carte publique</button>}
-        </div>
+        </form> : <>
+          <button className="btn primary identity-discover" onClick={card?discover:()=>setEditing(true)}>{card?'Créer avec ma carte':'Créer ma carte'}<ArrowUpRight size={17}/></button>
+          {card&&<button className="btn subtle" onClick={()=>setEditing(true)}><Pencil size={16}/>Modifier ma carte</button>}
+          <details className="identity-transfer"><summary>{card?'Importer / exporter':'Importer une carte'}</summary><div className="identity-actions">
+            <input ref={fileInput} hidden type="file" accept=".json,application/json" onChange={e=>{void importCard(e.target.files?.[0]);e.target.value='';}} />
+            <button className="btn" disabled={busy} onClick={()=>fileInput.current?.click()}><Upload size={16}/>Importer ma carte publique AIME</button>
+            {card&&<button className="btn" onClick={exportCard}><Download size={16}/>Exporter la carte publique</button>}
+          </div></details>
+        </>}
       </>}
       {problem && <p role="alert" className="red">{problem}</p>}
       {notice && <p role="status">{notice}</p>}

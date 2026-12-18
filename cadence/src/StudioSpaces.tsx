@@ -2,22 +2,17 @@ import { ArrowUpRight, Globe, Plus } from 'lucide-react';
 import type { SpaceEntry } from './space-index';
 import { spaceLabels } from './space-index';
 import { displayDate, type Tab } from './model';
-import { eventCapabilities } from './capabilities';
 
 export type SpaceIndexState={spaces:SpaceEntry[];loading:boolean;error:string;retry:()=>void};
 export function SpaceCards({spaces,open,visit}:{spaces:SpaceEntry[];open:(space:SpaceEntry)=>void;visit:(id:string,tab:Tab)=>void}){
  return <div className="office-grid universal-space-grid">
    {spaces.map(space=><article className="panel universal-space" key={space.key}>
-     <button type="button" className="universal-space-cover" onClick={()=>open(space)} aria-label={'Ouvrir '+space.title}>
-       {space.cover?<img src={space.cover} alt="" loading="lazy"/>:<Globe size={30}/>}
-       <span>{spaceLabels[space.kind]}{space.engine==='studio'?' · Secret':''}</span>
+     <button type="button" className="space-open" onClick={()=>open(space)} aria-label={'Ouvrir '+space.title}>
+       <span className="universal-space-cover">{space.cover?<img src={space.cover} alt="" loading="lazy"/>:<Globe size={30}/>}<span>{spaceLabels[space.kind]}{space.engine==='studio'?' · Secret':''}</span></span>
+       <span className="universal-space-info"><span><strong>{space.title}</strong><small>{space.description}{space.date?' · '+displayDate(space.date,'short'):''}{space.venue?' · '+space.venue:''}</small></span><ArrowUpRight size={18}/></span>
      </button>
-     <div className="universal-space-info">
-       <div className="office-space-title"><div><h2>{space.title}</h2><p>{space.description}{space.date?' · '+displayDate(space.date,'short'):''}{space.venue?' · '+space.venue:''}</p></div><button className="btn" onClick={()=>open(space)} aria-label={'Ouvrir le Studio de '+space.title}><ArrowUpRight size={18}/></button></div>
-       {space.linkedEvent&&<button className="btn linked-space" onClick={()=>visit(space.linkedEvent!.id,'site')}>Événement lié : {space.linkedEvent.title}<ArrowUpRight size={14}/></button>}
-       {space.linkedUnavailable&&<p className="muted">Événement lié indisponible</p>}
-       {space.engine==='event'&&<div className="office-modules">{eventCapabilities.filter(cap=>cap.id!=='site').map(cap=><button key={cap.id} className="btn" onClick={()=>visit(space.id,cap.tab)}>{cap.label}</button>)}</div>}
-     </div>
+     {space.linkedEvent&&<button className="btn linked-space" onClick={()=>visit(space.linkedEvent!.id,'site')}>Événement lié : {space.linkedEvent.title}<ArrowUpRight size={14}/></button>}
+     {space.linkedUnavailable&&<p className="muted">Événement lié indisponible</p>}
    </article>)}
  </div>;
 }

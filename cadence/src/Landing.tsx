@@ -730,7 +730,7 @@ const universalEntries = [
 function universalIndex() {
   const id = window.location.hash.replace(/^#/, '');
   const index = universalEntries.findIndex((entry) => entry.id === id);
-  return index < 0 ? 0 : index;
+  return index;
 }
 
 export function Landing() {
@@ -742,21 +742,23 @@ export function Landing() {
   const enter = offlinePack ? deskBase() : connected ? '/#bureau' : accountHref(pending);
   const enterLabel = offlinePack ? 'Ouvrir le pack' : connected ? 'Mes espaces' : 'Connexion';
   const [index, choose] = useState(universalIndex);
-  const entry = universalEntries[index];
+  const entry = universalEntries[index] || universalEntries[0];
+  const [detail,setDetail] = useState(window.location.hash);
+  const home = index < 0;
+  const tools = detail === "#fonctions";
+  const events = detail === "#evenements";
+  const cardHref = connected || offlinePack ? enter : accountHref()+"&intent=inscription";
 
   useEffect(() => {
-    const select = () => choose(universalIndex());
+    const select = () => { choose(universalIndex()); setDetail(window.location.hash); };
     window.addEventListener('hashchange', select);
     return () => window.removeEventListener('hashchange', select);
   }, []);
 
-  const selectEntry = (id: string) => {
-    const next = universalEntries.findIndex((item) => item.id === id);
-    if (next < 0) return;
-    choose(next);
-    const url = `${window.location.pathname}${window.location.search}#${id}`;
-    window.history.replaceState(window.history.state, '', url);
-  };
+  useEffect(() => {
+    if (tools || events) document.getElementById(detail.slice(1))?.scrollIntoView();
+    else window.scrollTo(0,0);
+  }, [detail,tools,events]);
 
   const actionHref =
     entry.id === 'organisateurs'
@@ -770,46 +772,16 @@ export function Landing() {
         : `https://lemondeaime.com/#${entry.id}`;
 
   return (
-    <div className="landing">
+    <div className="landing simple-landing">
       <header className="landing-header">
         <div className="landing-limit landing-header-inner">
-          <a className="landing-logo" href="#participants" aria-label="CADENCE, accueil" onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button) return;
-            event.preventDefault();
-            selectEntry('participants');
-          }}>
-            <Logo />
-          </a>
-          <details className="app-switch">
-            <summary>Applications</summary>
-            <div>
-              <a href="https://lemondeaime.com/">AIME ONE</a>
-              <a href="#accueil" aria-current="page">CADENCE</a>
-              <a href="https://lemondeaime.com/point-zero/">POINT ZÉRO</a>
-            </div>
-          </details>
-          <nav className="landing-nav" aria-label="Navigation principale">
-            {universalEntries.map((item) => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                aria-current={item.id === entry.id ? 'page' : undefined}
-                onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button) return;
-                  event.preventDefault();
-                  selectEntry(item.id);
-                }}
-              >
-                {item.menu}
-              </a>
-            ))}
-          </nav>
+          <a className="landing-logo" href="#accueil" aria-label="CADENCE, accueil"><Logo /></a>
           <a className="landing-account" href={enter}>{enterLabel}</a>
         </div>
       </header>
 
       <main id="accueil">
-        <section className="hero" aria-labelledby="hero-title">
+        {!tools&&!events&&<section className="hero" aria-labelledby="hero-title">
           <img
             key={entry.id}
             className="hero-photo"
@@ -823,34 +795,24 @@ export function Landing() {
           <div className="hero-inner landing-limit">
             <div className="hero-copy">
 
-              <h1 id="hero-title">{entry.id==='participants'?'Tout commence par vous.':entry.title}</h1>
-              <p className="hero-lede">{entry.id==='participants'?'Une carte, plusieurs espaces. Créer un site, une activité ou un événement, à partir de la même identité.':entry.lede}</p>
-              {entry.note && <p className="hero-note">{entry.note}</p>}
+              <h1 id="hero-title">{home?'Tout commence par vous.':entry.title}</h1>
+              <p className="hero-lede">{home?'Une carte. Tous vos projets.':entry.lede}</p>
+              {!home && entry.note && <p className="hero-note">{entry.note}</p>}
               <div className="hero-actions">
-                <a className="landing-button landing-button-light" href={enter}>Créer ma carte<ArrowUpRight size={17}/></a>
-                <a
-                  className="landing-button landing-button-outline"
-                  href={actionHref}
-                  {...(actionHref.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}
-                >
-                  {entry.action}<ArrowUpRight size={17} />
-                </a>
+                <a className="landing-button landing-button-light" href={home?cardHref:actionHref}>{home?(connected||offlinePack?enterLabel:"Créer ma carte"):entry.action}<ArrowUpRight size={17}/></a>
               </div>
             </div>
 
           </div>
-          <a className="hero-scroll" href="#fonctions" aria-label="Dérouler — découvrir les fonctionnalités">
-            <span /> Dérouler
-          </a>
-        </section>
+        </section>}
 
-        <section className="showcase-section" id="fonctions" aria-labelledby="showcase-title">
+        {tools&&<section className="showcase-section" id="fonctions" aria-labelledby="showcase-title">
           <div className="landing-limit">
             <ShowcaseExperience />
           </div>
-        </section>
+        </section>}
 
-        <section className="event-section" id="evenements" aria-labelledby="events-title">
+        {events&&<section className="event-section" id="evenements" aria-labelledby="events-title">
           <div className="landing-limit">
             <div className="event-intro">
               <div>
@@ -881,10 +843,10 @@ export function Landing() {
               ))}
             </ul>
           </div>
-        </section>
+        </section>}
       </main>
 
-      <footer className="landing-footer">
+      {(tools||events)&&<footer className="landing-footer">
         <div className="landing-limit footer-main">
           <div className="footer-brand">
             <Logo />
@@ -901,7 +863,7 @@ export function Landing() {
           <span>CADENCE · ORGANISER, COORDONNER, PROFITER.</span>
           <a href="#accueil">Retour en haut ↑</a>
         </div>
-      </footer>
+      </footer>}
       <LandingDock connected={connected} enter={enter} models={connected?'/#modeles':accountHref(undefined,'modeles')} create={create}/>
     </div>
   );
