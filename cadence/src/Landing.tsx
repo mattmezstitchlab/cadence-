@@ -24,6 +24,7 @@ import { previewCategories, previewMoments, previewTasks, previewTracks } from '
 import { browserAuth } from './session';
 import { accountHref, eventStartHref, validEventIntent } from './landing-routing.js';
 import type { PreviewFeature } from './landing-routing.js';
+import { RoleDesk, MinisiteSlide } from './RoleDesks';
 import './landing.css';
 import './playlist.css';
 import './landing-preview-responsive.css';
@@ -75,6 +76,11 @@ const previewFeatures: { id: PreviewFeature; label: string; description: string 
     id: 'day',
     label: 'Jour J',
     description: 'Le déroulé et les consignes d’équipe restent lisibles sur le terrain.',
+  },
+  {
+    id: 'site',
+    label: 'Mini-site',
+    description: 'La même journée, telle que les personnes invitées peuvent la lire.',
   },
   {
     id: 'offline',
@@ -412,7 +418,7 @@ function OfflinePreview() {
   );
 }
 
-function FeatureScreen({ feature, plan, room }: { feature: PreviewFeature; plan: Plan; room: Room }) {
+function FeatureScreen({ feature, plan, room, phase }: { feature: PreviewFeature; plan: Plan; room: Room; phase: 'before' | 'day' | 'after' }) {
   const controls = showcaseControls(plan);
   switch (feature) {
     case 'planning':
@@ -431,6 +437,8 @@ function FeatureScreen({ feature, plan, room }: { feature: PreviewFeature; plan:
       return <PlaylistPreview />;
     case 'day':
       return <DayJPreview plan={plan} />;
+    case 'site':
+      return <MinisiteSlide plan={plan} room={room} phase={phase} />;
     case 'offline':
       return <OfflinePreview />;
     default:
@@ -438,7 +446,7 @@ function FeatureScreen({ feature, plan, room }: { feature: PreviewFeature; plan:
   }
 }
 
-export function ShowcaseRoute({ feature, embedded = false }: { feature: PreviewFeature; embedded?: boolean }) {
+export function ShowcaseRoute({ feature, embedded = false, onNavigate, phase = 'before' }: { feature: PreviewFeature; embedded?: boolean; onNavigate?: (id: string) => void; phase?: 'before' | 'day' | 'after' }) {
   const plan = useMemo(() => createPreviewPlan(), []);
   const room = useMemo(() => createPreviewRoom(), []);
   const tab: Tab =
@@ -466,14 +474,17 @@ export function ShowcaseRoute({ feature, embedded = false }: { feature: PreviewF
             active={plan}
             formats={[previewFormat]}
             select={() => {}}
-            navigate={() => {}}
+            navigate={(id) => {
+              const mapped = id === 'taches' ? 'tasks' : id;
+              if (['planning', 'prestataires', 'invites', 'seating', 'budget', 'tasks', 'playlist', 'day', 'site', 'offline'].includes(mapped)) onNavigate?.(mapped);
+            }}
             open={() => {}}
             tab={tab}
             readOnly={false}
           />
           <div className="page-limit workspace">
             <Banner plan={plan} format={previewFormat} open={() => {}} readOnly />
-            <FeatureScreen feature={feature} plan={plan} room={room} />
+            <FeatureScreen feature={feature} plan={plan} room={room} phase={phase} />
           </div>
         </div>
       </MusicContext.Provider>
@@ -488,78 +499,237 @@ function pendingCreationIntent() {
   return validEventIntent(params.get('creation'), formatIds) || '1';
 }
 
-function ShowcaseExperience() {
-  const [feature, setFeature] = useState<PreviewFeature>('planning');
+export function ShowcaseExperience() {
+  const slides = [
+    {
+      id: 'organizer' as const,
+      index: '01',
+      title: 'Organisateurs',
+      lede: 'Toute la journée, du premier rendez-vous au dernier morceau.',
+      features: [
+        ['planning', 'Planning'],
+        ['prestataires', 'Prestataires'],
+        ['invites', 'Invités'],
+        ['seating', 'Plan de table'],
+        ['budget', 'Budget'],
+        ['tasks', 'Tâches'],
+        ['playlist', 'Playlist'],
+        ['day', 'Jour J'],
+        ['site', 'Mini-site'],
+        ['offline', 'Hors connexion'],
+      ],
+    },
+    {
+      id: 'participant' as const,
+      index: '02',
+      title: 'Participants',
+      lede: 'L’invitation, le programme et votre place. Rien de plus.',
+      features: [
+        ['invitations', 'Invitation'],
+        ['programme', 'Programme'],
+        ['presence', 'Ma présence'],
+        ['table', 'Ma table'],
+        ['repas', 'Mon repas'],
+        ['informations', 'Informations'],
+        ['souvenirs', 'Souvenirs'],
+      ],
+    },
+    {
+      id: 'provider' as const,
+      index: '03',
+      title: 'Prestataires',
+      lede: 'Vos horaires, vos documents et vos paiements. Pas ceux des autres.',
+      features: [
+        ['agenda', 'Agenda'],
+        ['prestations', 'Prestations'],
+        ['contrats', 'Contrats'],
+        ['documents', 'Documents'],
+        ['paiements', 'Paiements'],
+        ['missions', 'Missions'],
+        ['jour', 'Jour J'],
+      ],
+    },
+    {
+      id: 'team' as const,
+      index: '04',
+      title: 'Équipe',
+      lede: 'Les missions qui vous sont confiées, lisibles sur le terrain.',
+      features: [
+        ['missions', 'Missions'],
+        ['planning', 'Planning'],
+        ['equipe', 'Équipe'],
+        ['contacts', 'Contacts'],
+        ['documents', 'Documents'],
+        ['jour', 'Jour J'],
+        ['hors-ligne', 'Hors connexion'],
+      ],
+    },
+  ];
+  const [role, setRole] = useState<(typeof slides)[number]['id']>('organizer');
+  const [feature, setFeature] = useState('planning');
   const [device, setDevice] = useState<'desktop' | 'mobile'>('desktop');
-  const current = previewFeatures.find((item) => item.id === feature)!;
-  const index = previewFeatures.findIndex((item) => item.id === feature) + 1;
-
-  return (
-    <div className="showcase-interactive">
-      <div className="feature-selector" role="group" aria-label="Choisir une interface à découvrir">
-        {previewFeatures.map((item) => (
-          <button
-            className={'feature-chip' + (feature === item.id ? ' active' : '')}
-            key={item.id}
-            type="button"
-            aria-pressed={feature === item.id}
-            onClick={() => setFeature(item.id)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="showcase-display">
-        <div className="showcase-caption" aria-live="polite">
-          <div className="showcase-caption-copy">
-            <span className="showcase-index">{String(index).padStart(2, '0')}</span>
-            <div>
-              <h3>{current.label}</h3>
-              <p>{current.description}</p>
-            </div>
+  const [phase, setPhase] = useState<'before' | 'day' | 'after'>('before');
+  const [shape, setShape] = useState<'liste' | 'chrono' | 'journee'>('liste');
+  const plan = useMemo(() => createPreviewPlan(), []);
+  const room = useMemo(() => createPreviewRoom(), []);
+  const slide = slides.find((item) => item.id === role) || slides[0];
+  const current = slide.features.some((item) => item[0] === feature) ? feature : slide.features[0][0];
+  const choose = (next: (typeof slides)[number]['id']) => {
+    const found = slides.find((item) => item.id === next) || slides[0];
+    setRole(found.id);
+    setFeature(found.features[0][0]);
+    if (found.id === 'team') setDevice('mobile');
+  };
+  const screen = device === 'desktop' ? (
+    <div className="device-stage desktop-stage">
+      <div className="desktop-device">
+        <div className="desktop-frame">
+          <div className="desktop-chrome" aria-hidden="true">
+            <span className="chrome-dots"><i /><i /><i /></span>
+            <span className="chrome-brand">CADENCE</span>
+            <span className="chrome-mark">{slide.title}</span>
           </div>
-          <div className="device-switch" role="group" aria-label="Format de l’aperçu">
-            <button type="button" aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}>
-              <Monitor size={16} /> Ordinateur
-            </button>
-            <button type="button" aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')}>
-              <Smartphone size={16} /> Mobile
-            </button>
+          <div className="showcase-preview-viewport desktop-preview-viewport">
+            {role === 'organizer' ? (
+              <ShowcaseRoute key={current} feature={current as PreviewFeature} embedded phase={phase} onNavigate={(id) => setFeature(id)} />
+            ) : (
+              <div className="showcase-route showcase-route-embedded showcase-preview-scope" data-showcase={role}>
+                <div className="showcase-inert">
+                  <RoleDesk role={role} section={current} plan={plan} room={room} phase={phase} shape={shape} onShape={setShape} onSection={setFeature} />
+                </div>
+              </div>
+            )}
           </div>
         </div>
-
-        {device === 'desktop' ? (
-          <div className="device-stage desktop-stage">
-            <div className="desktop-device">
-              <div className="desktop-frame">
-                <div className="desktop-chrome" aria-hidden="true">
-                  <span className="chrome-dots"><i /><i /><i /></span>
-                  <span className="chrome-brand">CADENCE <i /> ESPACE DE COORDINATION</span>
-                  <span className="chrome-mark">{current.label}</span>
-                </div>
-                <div className="showcase-preview-viewport desktop-preview-viewport">
-                  <ShowcaseRoute key={`desktop-${feature}`} feature={feature} embedded />
-                </div>
+        <div className="desktop-base" aria-hidden="true"><span /></div>
+      </div>
+    </div>
+  ) : (
+    <div className="device-stage mobile-stage">
+      <div className="phone-frame">
+        <span className="phone-camera" aria-hidden="true" />
+        <div className="showcase-preview-viewport mobile-preview-viewport">
+          {role === 'organizer' ? (
+            <ShowcaseRoute key={`m-${current}`} feature={current as PreviewFeature} embedded phase={phase} onNavigate={(id) => setFeature(id)} />
+          ) : (
+            <div className="showcase-route showcase-route-embedded showcase-preview-scope" data-showcase={role}>
+              <div className="showcase-inert">
+                <RoleDesk role={role} section={current} plan={plan} room={room} phase={phase} shape={shape} onShape={setShape} onSection={setFeature} />
               </div>
-              <div className="desktop-base" aria-hidden="true"><span /></div>
             </div>
-          </div>
-        ) : (
-          <div className="device-stage mobile-stage">
-            <div className="phone-frame">
-              <span className="phone-camera" aria-hidden="true" />
-              <div className="showcase-preview-viewport mobile-preview-viewport">
-                <ShowcaseRoute key={`mobile-${feature}`} feature={feature} embedded />
-              </div>
-              <span className="phone-home" aria-hidden="true" />
-            </div>
-          </div>
-        )}
-        <p className="showcase-footnote">Interface réelle en lecture seule · données de démonstration locales, aucune donnée privée.</p>
+          )}
+        </div>
+        <span className="phone-home" aria-hidden="true" />
       </div>
     </div>
   );
+
+  return (
+    <div className="showcase-interactive product-show">
+      <header className="product-intro">
+        <h2 id="showcase-title">Tout s'accorde.</h2>
+        <p>Un événement. Quatre façons de le vivre.</p>
+      </header>
+      <div className="product-roles" role="tablist" aria-label="Quatre façons de vivre l’événement">
+        {slides.map((item) => (
+          <button key={item.id} type="button" role="tab" aria-selected={role === item.id} onClick={() => choose(item.id)}>
+            {item.title}
+          </button>
+        ))}
+      </div>
+      <div className="product-layout">
+        <div className="product-copy">
+          <p className="product-index">{slide.index}</p>
+          <h3>{slide.title}</h3>
+          <p>{slide.lede}</p>
+          <div className="product-features" role="group" aria-label={`Fonctions ${slide.title}`}>
+            {slide.features.map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={current === id} onClick={() => setFeature(id)}>{label}</button>
+            ))}
+          </div>
+          <div className="device-switch" role="group" aria-label="Format de l’aperçu">
+            <button type="button" aria-pressed={device === 'desktop'} onClick={() => setDevice('desktop')}><Monitor size={16} /> Ordinateur</button>
+            <button type="button" aria-pressed={device === 'mobile'} onClick={() => setDevice('mobile')}><Smartphone size={16} /> Mobile</button>
+          </div>
+          {(role === 'participant' && current === 'invitations') || (role === 'organizer' && current === 'site') ? (
+            <div className="desk-phases product-phases" role="group" aria-label="Phase du mini-site">
+              {([['before', 'Avant'], ['day', 'Jour J'], ['after', 'Après']] as const).map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={phase === id} onClick={() => setPhase(id)}>{label}</button>
+              ))}
+            </div>
+          ) : null}
+          {role === 'provider' && current === 'agenda' ? (
+            <div className="desk-phases product-phases" role="group" aria-label="Représentation de l’agenda">
+              {([['liste', 'Liste'], ['chrono', 'Chronologie'], ['journee', 'Journée']] as const).map(([id, label]) => (
+                <button key={id} type="button" aria-pressed={shape === id} onClick={() => setShape(id)}>{label}</button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+        {screen}
+      </div>
+      <p className="showcase-footnote">Même journée de démonstration, quatre lectures. Changer de rôle ici n’ouvre aucun accès réel. Aucune donnée privée, aucune écriture.</p>
+    </div>
+  );
+}
+
+const universalEntries = [
+  {
+    id: 'participants',
+    menu: 'Participants',
+    title: 'Les moments se vivent ensemble.',
+    lede: 'Retrouver une invitation, participer à un événement et créer sa carte personnelle.',
+    action: 'Participer',
+    note: 'L’invitation se retrouve avec le lien envoyé par l’organisateur. La recherche publique n’est pas ouverte.',
+    image: '/images/table.webp',
+    alt: 'Une table dressée pour un moment partagé',
+  },
+  {
+    id: 'organisateurs',
+    menu: 'Organisateurs',
+    title: 'Chaque événement a son rythme.',
+    lede: 'Imaginer, organiser, coordonner et profiter de son événement.',
+    action: 'Organiser',
+    note: '',
+    image: '/images/mariage.webp',
+    alt: 'Un couple de mariés dans un jardin au coucher du soleil',
+  },
+  {
+    id: 'professionnels',
+    menu: 'Professionnels',
+    title: 'Chaque talent compte.',
+    lede: 'Présenter son activité et collaborer aux événements.',
+    action: 'Présenter mon activité',
+    note: 'Le registre public des professionnels n’est pas encore ouvert.',
+    image: '/images/portrait1.webp',
+    alt: 'Portrait d’un professionnel',
+  },
+  {
+    id: 'sites-internet',
+    menu: 'Sites Internet',
+    title: 'Chaque métier mérite son univers.',
+    lede: 'Découvrir des modèles de sites personnalisables adaptés à son activité.',
+    action: 'Découvrir les modèles',
+    note: '',
+    image: '/images/scene.webp',
+    alt: 'Un lieu qui pourrait accueillir un site sur mesure',
+  },
+  {
+    id: 'communication',
+    menu: 'Communication',
+    title: 'Une identité. Tous les supports.',
+    lede: 'Créer ses supports graphiques, imprimés et numériques.',
+    action: 'Découvrir nos créations',
+    note: '',
+    image: '/images/fete.webp',
+    alt: 'Une soirée, un support de communication vivant',
+  },
+] as const;
+
+function universalIndex() {
+  const id = window.location.hash.replace(/^#/, '');
+  const index = universalEntries.findIndex((entry) => entry.id === id);
+  return index < 0 ? 0 : index;
 }
 
 export function Landing() {
@@ -569,32 +739,77 @@ export function Landing() {
   const offlinePack = (cachedLaunch || !navigator.onLine) && hasLocal();
   const create = eventStartHref(connected, pending);
   const enter = offlinePack ? deskBase() : connected ? '/#planning' : accountHref(pending);
-  const discover = offlinePack || connected ? enter : '#fonctions';
-  const createLabel = 'Créer mon événement';
   const enterLabel = offlinePack ? 'Ouvrir le pack' : connected ? 'Mes événements' : 'Connexion';
-  const secondaryLabel = offlinePack ? 'Ouvrir le pack hors-ligne' : connected ? 'Mes événements' : 'Découvrir Cadence';
+  const [index, choose] = useState(universalIndex);
+  const entry = universalEntries[index];
+
+  useEffect(() => {
+    const select = () => choose(universalIndex());
+    window.addEventListener('hashchange', select);
+    return () => window.removeEventListener('hashchange', select);
+  }, []);
+
+  const selectEntry = (id: string) => {
+    const next = universalEntries.findIndex((item) => item.id === id);
+    if (next < 0) return;
+    choose(next);
+    const url = `${window.location.pathname}${window.location.search}#${id}`;
+    window.history.replaceState(window.history.state, '', url);
+  };
+
+  const actionHref =
+    entry.id === 'organisateurs'
+      ? create
+      : entry.id === 'participants' || entry.id === 'professionnels'
+        ? `https://lemondeaime.com/point-zero/#${entry.id}`
+        : `https://lemondeaime.com/#${entry.id}`;
 
   return (
     <div className="landing">
       <header className="landing-header">
         <div className="landing-limit landing-header-inner">
-          <a className="landing-logo" href="#accueil" aria-label="CADENCE, accueil">
+          <a className="landing-logo" href="#participants" aria-label="CADENCE, accueil" onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button) return;
+            event.preventDefault();
+            selectEntry('participants');
+          }}>
             <Logo />
           </a>
+          <details className="app-switch">
+            <summary>Applications</summary>
+            <div>
+              <a href="https://lemondeaime.com/">AIME ONE</a>
+              <a href="#accueil" aria-current="page">CADENCE</a>
+              <a href="https://lemondeaime.com/point-zero/">POINT ZÉRO</a>
+            </div>
+          </details>
           <nav className="landing-nav" aria-label="Navigation principale">
-            <a href="#fonctions">Fonctionnalités</a>
-            <a href="#evenements">Événements</a>
-            <a href={enter}>{enterLabel}</a>
+            {universalEntries.map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                aria-current={item.id === entry.id ? 'page' : undefined}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button) return;
+                  event.preventDefault();
+                  selectEntry(item.id);
+                }}
+              >
+                {item.menu}
+              </a>
+            ))}
           </nav>
+          <a className="landing-account" href={enter}>{enterLabel}</a>
         </div>
       </header>
 
       <main id="accueil">
         <section className="hero" aria-labelledby="hero-title">
           <img
+            key={entry.id}
             className="hero-photo"
-            src="/images/mariage.webp"
-            alt="Un couple de mariés dans un jardin au coucher du soleil"
+            src={entry.image}
+            alt={entry.alt}
             fetchPriority="high"
             width="1536"
             height="512"
@@ -602,15 +817,17 @@ export function Landing() {
           <div className="hero-shade" />
           <div className="hero-inner landing-limit">
             <div className="hero-copy">
-              <p className="hero-eyebrow">L’art de tout coordonner</p>
-              <h1 id="hero-title">Chaque événement a son rythme.</h1>
-              <p className="hero-lede">Imaginez. Organisez. Coordonnez. Profitez.</p>
+              <p className="hero-eyebrow">{entry.menu}</p>
+              <h1 id="hero-title">{entry.title}</h1>
+              <p className="hero-lede">{entry.lede}</p>
+              {entry.note && <p className="hero-note">{entry.note}</p>}
               <div className="hero-actions">
-                <a className="landing-button landing-button-light" href={create}>
-                  {createLabel}<ArrowUpRight size={17} />
-                </a>
-                <a className="landing-button landing-button-outline" href={discover}>
-                  {secondaryLabel}
+                <a
+                  className="landing-button landing-button-light"
+                  href={actionHref}
+                  {...(actionHref.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}
+                >
+                  {entry.action}<ArrowUpRight size={17} />
                 </a>
               </div>
             </div>
@@ -623,11 +840,6 @@ export function Landing() {
 
         <section className="showcase-section" id="fonctions" aria-labelledby="showcase-title">
           <div className="landing-limit">
-            <div className="showcase-intro">
-              <p className="eyebrow">Un espace, tous les bons repères</p>
-              <h2 id="showcase-title">Tout s'accorde.</h2>
-              <p>Du premier rendez-vous au dernier morceau, chaque détail rejoint le même fil conducteur.</p>
-            </div>
             <ShowcaseExperience />
           </div>
         </section>
@@ -674,7 +886,7 @@ export function Landing() {
           </div>
           <div className="footer-actions">
             <a className="landing-button landing-button-dark" href={create}>
-              {createLabel}<ArrowUpRight size={17} />
+              Organiser<ArrowUpRight size={17} />
             </a>
             <a className="footer-link" href={enter}>{enterLabel}</a>
           </div>

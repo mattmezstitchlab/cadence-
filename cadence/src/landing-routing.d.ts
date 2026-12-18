@@ -1,4 +1,4 @@
-export type PreviewFeature = 'planning' | 'prestataires' | 'invites' | 'seating' | 'budget' | 'tasks' | 'playlist' | 'day' | 'offline';
+export type PreviewFeature = 'planning' | 'prestataires' | 'invites' | 'seating' | 'budget' | 'tasks' | 'playlist' | 'day' | 'site' | 'offline';
 export function isPreviewFeature(value: string | null): value is PreviewFeature;
 export function isRootLanding(pathname: string, search: string, hash: string): boolean;
 export function eventStartHref(connected: boolean, formatId?: string): string;
