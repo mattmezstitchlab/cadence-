@@ -1,0 +1,37 @@
+.role-desk .topbar { position: sticky; top: 0; }
+.role-desk .nav-tabs { overflow-x: auto; }
+.role-desk .nav-tabs button { min-height: 44px; }
+.desk-boundary, .desk-note, .desk-event { font-family: system-ui, sans-serif; }
+.desk-boundary { margin: 0; padding: 10px 16px; background: #f3e7c8; font-size: 12px; }
+.desk-event { margin: 12px 0; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
+.desk-note { font-size: 13px; opacity: 0.75; }
+.desk-phases { display: flex; gap: 8px; margin: 0 0 12px; }
+.desk-phases button { min-height: 36px; padding: 0 12px; border: 1px solid #cfcabd; background: #fff; }
+.desk-phases button[aria-pressed='true'] { background: #1c1c1a; color: #fff; }
+.desk-state { padding: 24px 0; }
+.desk-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }
+.desk-metrics article { border: 1px solid #e4e0d8; border-radius: 12px; padding: 12px; background: #fff; min-width: 0; }
+.desk-metrics small { display: block; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+.desk-metrics b { display: block; margin-top: 4px; font-size: 15px; }
+.desk-people { display: flex; gap: 16px; list-style: none; margin: 0; padding: 0; flex-wrap: wrap; }
+.desk-people li { display: grid; justify-items: center; gap: 6px; width: 92px; text-align: center; font-size: 13px; }
+.desk-people img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
+@media (max-width: 720px) { .desk-metrics { grid-template-columns: 1fr; } }
+.desk-sheet { display: grid; gap: 12px; }
+.desk-band { display: grid; gap: 4px; padding: 22px 20px; border-radius: 16px; color: #f7f3ec; background: linear-gradient(145deg, #2a2824, #4a4036); }
+.desk-band small { letter-spacing: .14em; text-transform: uppercase; font-size: 11px; }
+.desk-band b { font-size: 28px; font-weight: 500; letter-spacing: -0.03em; }
+.desk-band span { font-size: 13px; opacity: .8; }
+.desk-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.desk-card, .desk-doc { border: 1px solid #e4e0d8; border-radius: 16px; padding: 16px; background: #fff; min-width: 0; }
+.desk-card small, .desk-doc small { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.desk-card b, .desk-doc b { display: block; margin-top: 6px; font-size: 18px; font-weight: 500; }
+.desk-card p, .desk-doc p { margin: 8px 0 0; }
+.desk-doc { min-height: 148px; background: linear-gradient(#fff, #f6f3ee); }
+.desk-chrono { display: flex; gap: 12px; margin: 0; padding: 4px 0 8px; list-style: none; overflow: auto; }
+.desk-chrono li { flex: 0 0 148px; border-top: 2px solid #1c1c1a; padding-top: 8px; }
+.desk-chrono small { display: block; font-size: 12px; letter-spacing: .04em; }
+.product-phases { margin-top: 14px; }
+.product-show .nav-tabs, .product-show .showcase-route-label { display: none; }
+.product-show .showcase-route { height: 100%; min-height: 0; }
+.product-show .showcase-inert { min-height: 0; }
