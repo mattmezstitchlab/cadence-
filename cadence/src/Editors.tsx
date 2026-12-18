@@ -53,6 +53,7 @@ import { useMusic } from './music';
 export type EditorProps = Controls & {
   modal: Modal;
   formats: Format[];
+  reusableProviders?: { name: string; role: string; email: string; phone: string; website: string }[];
   initialFormatId?: string;
   close: () => void;
   create: (p: Plan) => Promise<boolean>;
