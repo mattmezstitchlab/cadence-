@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode, CSSProperties } from 'react';
+import { spaceLabels, type SpaceEntry } from './space-index';
 import {
   Aperture,
   BadgeCheck,
@@ -66,17 +67,9 @@ import { cachedPhoto, claimPhoto, releasePhoto, rememberPhoto, watchPhotos } fro
 export function Logo() {
   return (
     <span className="wordmark">
-      <svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-        <g stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
-          {Array.from({ length: 6 }, (_, i) => (
-            <path
-              key={i}
-              d="M20 20C12.4 13.1 12.9 7.1 16.5 4.7 18.6 3.3 21.4 3.3 23.5 4.7 27.1 7.1 27.6 13.1 20 20Z"
-              transform={`rotate(${i * 60} 20 20)`}
-            />
-          ))}
-        </g>
-        <circle cx="20" cy="20" r="1.25" fill="currentColor" />
+      <svg width="36" height="36" viewBox="0 0 48 48" aria-hidden="true">
+        <rect width="48" height="48" rx="12" fill="#111"/>
+        <path d="M24 7C26 18 30 22 41 24 30 26 26 30 24 41 22 30 18 26 7 24 18 22 22 18 24 7Z" fill="white"/>
       </svg>
       CADENCE
     </span>
@@ -571,6 +564,7 @@ export function Header({
   open,
   readOnly,
   showCommunication = false,
+  spaces,activeSpaceKey,openSpace,
 }: {
   plans: Plan[];
   active?: Plan;
@@ -581,6 +575,7 @@ export function Header({
   open: Controls['open'];
   readOnly: boolean;
   showCommunication?: boolean;
+  spaces?:SpaceEntry[];activeSpaceKey?:string;openSpace?:(space:SpaceEntry)=>void;
 }) {
   function nav(id: Tab, label: string, Icon: LucideIcon) {
     return (
@@ -594,23 +589,35 @@ export function Header({
       </button>
     );
   }
+  function group(label: string, Icon: LucideIcon, items: [Tab, string, LucideIcon][]) {
+    const current = items.find(([id]) => id === tab);
+    return (
+      <Popover label={label} className={current ? 'active' : ''} trigger={<><Icon size={18} />{label}<ChevronDown size={14} /></>}>
+        {(close) => items.map(([id, name, ItemIcon]) => (
+          <button key={id} type="button" className="menu-item" aria-current={tab === id ? 'page' : undefined} onClick={() => { navigate(id); close(); }}>
+            <ItemIcon size={18} />{name}
+          </button>
+        ))}
+      </Popover>
+    );
+  }
   return (
-    <header className="topbar">
+    <header className={spaces?"topbar simple-topbar":"topbar"}>
       <div className="page-limit topbar-inner">
         <div className="brand-part">
-          <button className="home-link" aria-label="Cadence, planning" onClick={() => navigate('planning')}>
+          <button className="home-link" aria-label={readOnly ? "Cadence, planning" : "Cadence, mes espaces"} onClick={() => navigate(readOnly ? 'planning' : 'bureau')}>
             <Logo />
           </button>
           {!readOnly && (
             <>
               <span className="divider" />
               <Popover
-                label="Mes événements"
+                label="Mes espaces"
                 className="event-trigger inline-action"
                 panel="event-menu"
                 trigger={
                   <>
-                    <span className="large-trigger">Mes événements</span>
+                    <span className="large-trigger">{spaces?.find(space=>space.key===activeSpaceKey)?.title||"Mes espaces"}</span>
                     <span className="small-trigger">
                       <Menu size={20} />
                     </span>
@@ -620,9 +627,17 @@ export function Header({
               >
                 {(close) => (
                   <>
-                    <div className="menu-label">Mes événements</div>
+                    <button className="menu-item" onClick={() => { navigate('bureau'); close(); }}><UserRound size={18}/>Mes espaces</button>
+                    {!spaces&&<><button className="menu-item" onClick={() => { navigate('modeles'); close(); }}><Globe size={18}/>Découvrir les modèles</button>
+                    <button className="menu-item" onClick={()=>{navigate('studio');close();}}><Globe size={18}/>Mes sites</button>
+                    <button className="menu-item" onClick={()=>{navigate('contenus');close();}}><ClipboardList size={18}/>Mes contenus</button></>}
+                    {!spaces&&<div className="menu-label">Mes espaces</div>}
                     <div className="event-choices">
-                      {plans.map((p) => (
+                      {spaces&&openSpace?spaces.map(space=><button className="event-choice" key={space.key} onClick={()=>{openSpace(space);close();}}>
+                          {space.cover?<img alt="" src={space.cover}/>:<Globe size={27}/>}
+                          <span className="min-w-0 flex-1"><strong className="block truncate">{space.title}</strong><small>{spaceLabels[space.kind]}{space.engine==='studio'?' · Secret':space.date?' · '+displayDate(space.date,'short'):''}</small></span>
+                          {activeSpaceKey===space.key&&<Check size={17} className="accent"/>}
+                        </button>):plans.map((p) => (
                         <button
                           className="event-choice"
                           key={p.id}
@@ -640,49 +655,55 @@ export function Header({
                         </button>
                       ))}
                     </div>
-                    <div className="menu-line" />
+                    {!spaces&&<><div className="menu-line" />
                     <button
                       className="menu-item accent"
                       onClick={() => {
-                        open({ kind: 'event', action: 'create' });
+                        navigate('modeles');
                         close();
                       }}
                     >
                       <Plus />
-                      Nouvel événement
-                    </button>
+                      Créer un espace
+                    </button></>}
                   </>
                 )}
               </Popover>
             </>
           )}
         </div>
-        {active && !readOnly && (
+        {active && !readOnly && !spaces && (
           <nav className="nav-tabs" aria-label="Sections">
-            {nav('planning', 'Planning', CalendarDays)}
-            {nav('prestataires', 'Prestataires', UsersRound)}
-            {nav('invites', 'Invités', UserRoundCheck)}
+            {nav('site', 'Studio', Globe)}
+            {group('Organiser', CalendarDays, [
+              ['bureau', 'Mon bureau', CalendarDays],
+              ['agenda', 'Mon agenda', CalendarDays],
+              ['planning', 'Planning', CalendarDays],
+              ['taches', 'Tâches', ListChecks],
+            ])}
+            {group('Les personnes', UsersRound, [
+              ['invites', 'Invités', UserRoundCheck],
+              ['prestataires', 'Prestataires', UsersRound],
+            ])}
             {nav('budget', 'Budget', Wallet)}
-            {nav('taches', 'Tâches', ListChecks)}
-            {nav('site', 'Mini-site', Globe)}
             {showCommunication && nav('communication', 'Communication', Printer)}
           </nav>
         )}
         <div className="header-actions">
-          <a className="btn subtle" href="/#accueil">
+          {!spaces&&<a className="btn subtle" href="/#accueil">
             Accueil
-          </a>
-          {!readOnly && (
+          </a>}
+          {!readOnly && !spaces && (
             <IconButton label="Guide de la grille" className="help-button" onClick={() => open({ kind: 'help' })}>
               <CircleHelp size={20} />
             </IconButton>
           )}
-          {!readOnly && (
+          {!readOnly && !spaces && (
             <IconButton label="Compte" onClick={() => window.location.assign('/?compte')}>
               <UserRound size={20} />
             </IconButton>
           )}
-          {active && !readOnly && active.providers.length > 0 && (
+          {active && !readOnly && !spaces && active.providers.length > 0 && (
             <>
               <span className="divider" />
               <button
@@ -700,12 +721,18 @@ export function Header({
               </button>
             </>
           )}
-          {active && !readOnly && (
+          {active && !readOnly && !spaces && (
             <button className="btn share-btn" aria-label="Partager" onClick={() => open({ kind: 'share' })}>
               <Share2 size={16} />
               <span>Partager</span>
             </button>
           )}
+          {spaces&&!readOnly&&<Popover label="Compte et options" className="icon-btn" panel="right" trigger={<MoreHorizontal size={22}/>}>{close=><>
+            <button className="menu-item" onClick={()=>{close();window.location.assign('/?compte');}}><UserRound size={18}/>Compte</button>
+            {active&&<button className="menu-item" onClick={()=>{close();open({kind:'share'});}}><Share2 size={18}/>Partager le planning</button>}
+            <button className="menu-item" onClick={()=>{close();open({kind:'help'});}}><CircleHelp size={18}/>Guide de la grille</button>
+            <a className="menu-item" href="/#accueil">Accueil</a>
+          </>}</Popover>}
           {readOnly && (
             <>
               <span className="muted text-sm hidden sm:block">Planning partagé · Lecture seule</span>
@@ -726,13 +753,14 @@ export function Banner({
   open,
   readOnly,
   offline,
-}: Pick<Controls, 'plan' | 'open' | 'readOnly'> & { format: Format; offline?: ReactNode }) {
+  compact=false,
+}: Pick<Controls, 'plan' | 'open' | 'readOnly'> & { format: Format; offline?: ReactNode;compact?:boolean }) {
   const left = dayDiff(today(), plan.date);
   return (
-    <section className={'banner cover-' + format.id} aria-labelledby="event-title">
-      <img className="cover-img" alt="" src={format.cover} fetchPriority="high" />
+    <section className={'banner cover-' + format.id+(compact?' compact-banner':'')} aria-labelledby="event-title">
+      {!compact&&<img className="cover-img" alt="" src={format.cover} fetchPriority="high" />}
       <div className="banner-copy">
-        <div className="banner-eyebrow">
+        {!compact&&<div className="banner-eyebrow">
           <SymbolIcon name={format.icon} size={19} />
           <span>{format.name}</span>
           {left >= 0 && (
@@ -741,7 +769,7 @@ export function Banner({
               {left ? `J-${left}` : 'Jour J'}
             </>
           )}
-        </div>
+        </div>}
         <h1 id="event-title" className={plan.title.length > 25 ? 'long' : ''} title={plan.title}>
           {plan.title}
         </h1>

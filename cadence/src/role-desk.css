@@ -1,7 +1,7 @@
 .role-desk .topbar { position: sticky; top: 0; }
 .role-desk .nav-tabs { overflow-x: auto; }
 .role-desk .nav-tabs button { min-height: 44px; }
-.desk-boundary, .desk-note, .desk-event { font-family: system-ui, sans-serif; }
+.desk-boundary, .desk-note, .desk-event { font-family: 'Outfit Variable', Arial, sans-serif; }
 .desk-boundary { margin: 0; padding: 10px 16px; background: #f3e7c8; font-size: 12px; }
 .desk-event { margin: 12px 0; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; }
 .desk-note { font-size: 13px; opacity: 0.75; }

@@ -1,0 +1,29 @@
+name: CADENCE convergence validation
+on:
+  push:
+    branches: [feature/cadence-convergence]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: cadence
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: cadence/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run check
+      - run: npm run preprod:check
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+      - run: npm run test:worker
+        env:
+          WRANGLER_SEND_METRICS: 'false'

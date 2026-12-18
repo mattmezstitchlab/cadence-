@@ -1,24 +1,24 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/dm-sans/wght.css';
+@import '@fontsource-variable/outfit/wght.css';
 @import '@fontsource-variable/playfair-display/wght.css';
 @import '@fontsource-variable/playfair-display/wght-italic.css';
 
 :root {
-  font-family: 'DM Sans Variable', sans-serif;
+  font-family: 'Outfit Variable', Arial, sans-serif;
   color: var(--ink);
   background: var(--surface);
   font-synthesis: none;
   -webkit-font-smoothing: antialiased;
   --surface: #fff;
-  --ink: #111116;
-  --muted: #696a73;
-  --border: #e4e5e9;
+  --ink: #111;
+  --muted: #5c5c5c;
+  --border: #e4e4e4;
   --accent: var(--ink);
   --deep: #000;
   --mint: #2be1a4;
   --mint-light: #bbf1df;
-  --soft: #f6f7f9;
-  --hover: #f0f1f3;
+  --soft: #f4f4f4;
+  --hover: #efefef;
   --page: clamp(24px, 3.25vw, 70px);
   --shadow: 0 1px 4px #16172006;
   --lift: 0 1px 2px #15161b0a;
@@ -28,7 +28,7 @@
   --row: clamp(56px, 6.55vh, 66px);
   --inset: 5px;
   --axis: 64px;
-  --display: 'Playfair Display Variable', Georgia, serif;
+  --display: 'Outfit Variable', Arial, sans-serif;
 }
 body {
   margin: 0;
@@ -61,7 +61,7 @@ input[type='checkbox'] {
 button:focus-visible,
 a:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid #079b75;
+  outline: 2px solid #1673e7;
   outline-offset: 3px;
 }
 button:disabled {
@@ -1714,7 +1714,7 @@ a svg,
   padding: 13px 15px;
   border-radius: 14px;
   background: var(--ink);
-  box-shadow: 0 9px 25px #11111633;
+  box-shadow: 0 9px 25px #11133;
   color: #d2d2d7;
   font-size: 13px;
   pointer-events: none;
@@ -1945,7 +1945,7 @@ a svg,
   z-index: 19;
   border: 1px solid var(--border);
   border-radius: 15px;
-  box-shadow: 0 8px 26px #11111620;
+  box-shadow: 0 8px 26px #11120;
   padding: 15px 19px;
   backdrop-filter: blur(8px);
 }
@@ -4089,4 +4089,14 @@ input[type='checkbox'] {
     font-size: 10pt;
     overflow-wrap: anywhere;
   }
+}
+
+/* Grouped workspace navigation: preserve the existing popover layout. */
+.nav-tabs > .pop-anchor { height: 100%; min-width: 0; }
+.nav-tabs > .pop-anchor > button { height: 100%; }
+.nav-tabs .popover .menu-item { height: auto; min-height: 40px; width: 100%; padding: 8px 12px; justify-content: flex-start; }
+.nav-tabs .popover .menu-item[aria-current="page"] { color: var(--accent); font-weight: 650; }
+@media (max-width: 480px) {
+  .nav-tabs > .pop-anchor > button { font-size: 11px; }
+  .nav-tabs > .pop-anchor .popover { left: 50%; right: auto; transform: translateX(-50%); min-width: 180px; animation: none; }
 }

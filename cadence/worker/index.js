@@ -7,6 +7,8 @@ import formats from '../api/formats.js';
 import guests from '../api/guests.js';
 import music from '../api/music.js';
 import site from '../api/site.js';
+import studio from '../api/studio.js';
+import contents from '../api/contents.js';
 import { publicAuthConfig } from '../server/identity.js';
 import { callHandler } from '../server/worker-adapter.js';
 
@@ -19,6 +21,8 @@ export const routes = {
   '/api/guests': guests,
   '/api/music': music,
   '/api/site': site,
+  '/api/studio': studio,
+  '/api/contents': contents,
 };
 
 const jsonHeaders = {

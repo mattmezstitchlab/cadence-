@@ -149,3 +149,11 @@ npm run dev:worker
 ```
 
 `.dev.vars` est ignoré par Git.
+
+## Studio des sites — proposition 0006
+
+`proposed/0006_studio_spaces.sql` ajoute uniquement une table de brouillons privés, sans modifier les événements, les identités ou le Worker public. RLS deny-all; seuls les appels organisateur côté serveur ont accès (JWT vérifié et propriétaire/révision filtrés dans chaque requête). À essayer sur une copie de préproduction avant toute activation. Non appliquée au projet réel. Sans table, l'interface indique que le stockage doit être activé; aucune sauvegarde fictive.
+
+## Bibliothèque commune — proposition 0007
+
+`proposed/0007_content_library.sql` ajoute uniquement une table de fiches privées liées par UUID aux brouillons de sites; elle ne modifie ni événements ni données de publication. Elle est à activer après 0006 sur une préproduction isolée, pas sur le projet distant actuel. Archive réversible; droits service-role restreints (pas de DELETE), RLS deny-all; chaque requête serveur valide le propriétaire. Le test `shared-content.test.mjs` applique les migrations initiales, 0006 et 0007 sur une base PGlite isolée et vérifie la mutualisation, l'isolation, les révisions et le lien événementiel.

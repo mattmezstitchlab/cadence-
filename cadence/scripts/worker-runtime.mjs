@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { studioModel } from '../server/studio-document.js';
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
@@ -256,6 +257,19 @@ try {
   });
   check('current planning revision is saved', saved.status === 200 && saved.body.revision === 2, JSON.stringify(saved.body));
   await json('http://127.0.0.1:8788/setup', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({rows:{events:[],expense_defaults:[{id:'divers',name:'Divers',pattern:''}]}}),
+  });
+  const template={id:'modele-cadence-mariage',version:'1.0.0',occasion:'mariage'};
+  const draft={...plan,title:'Nouveau projet',book:{site:{template,story:'Présentation choisie',key:'forged',access:'link',coverPublished:true,passes:[{secret:'DONT_COPY'}]},private:'DONT_COPY'}};
+  const createdTemplate=await json('http://127.0.0.1:8788/api/events',{method:'POST',headers:auth,body:JSON.stringify({event:draft})});
+  check('template creates one private real event without copying arbitrary book data',createdTemplate.status===201&&createdTemplate.body.book?.site?.template?.id===template.id&&createdTemplate.body.book.site.story==='Présentation choisie'&&createdTemplate.body.book.site.access==='private'&&createdTemplate.body.book.site.key===null&&createdTemplate.body.book.site.coverPublished===false&&createdTemplate.body.book.site.passes.length===0&&!createdTemplate.text.includes('DONT_COPY'),JSON.stringify(createdTemplate.body));
+  const reloadTemplate=await json('http://127.0.0.1:8788/api/events',{headers:auth});
+  check('template origin and draft are persisted on reload',reloadTemplate.status===200&&reloadTemplate.body.length===1&&reloadTemplate.body[0].book.site.template.id===template.id,JSON.stringify(reloadTemplate.body));
+  const badTemplate=await json('http://127.0.0.1:8788/api/events',{method:'POST',headers:auth,body:JSON.stringify({event:{...draft,format_id:'concert'}})});
+  check('incompatible event template rejected',badTemplate.status===400,JSON.stringify(badTemplate.body));
+
+  await json('http://127.0.0.1:8788/setup', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -281,6 +295,58 @@ try {
     }),
   });
   check('lost day revision is JSON 409', seat.status === 409 && seat.type.includes('json'), JSON.stringify(seat.body));
+  await json('http://127.0.0.1:8788/setup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({rows:{cadence_studio_spaces:[]}})});
+  const studioUrl='http://127.0.0.1:8788/api/studio';
+  const studioMade=await json(studioUrl,{method:'POST',headers:auth,body:JSON.stringify({template:{id:'metier-musicien',version:'1.1.0'},reuseIdentity:true})});
+  check('studio HTTP creates private source-based document',studioMade.status===201&&studioMade.body.draft.title==='Carte privée'&&studioMade.body.revision===1&&studioMade.body.template.id==='metier-musicien'&&!('owner_id' in studioMade.body),JSON.stringify(studioMade.body));
+  const studioId=studioMade.body.id;
+  const studioOther={...auth,authorization:'Bearer '+('z'.repeat(24))+'.'+('b'.repeat(24))+'.'+('c'.repeat(24))};
+  const stranger=await json(studioUrl+'?id='+studioId,{headers:studioOther});
+  check('studio HTTP rejects cross-account read',stranger.status===404);
+  const studioSaved=await json(studioUrl,{method:'PUT',headers:auth,body:JSON.stringify({id:studioId,revision:1,draft:{...studioMade.body.draft,title:'Site enregistré'}})});
+  check('studio HTTP saves revision',studioSaved.status===200&&studioSaved.body.revision===2&&studioSaved.body.draft.title==='Site enregistré');
+  const studioReload=await json(studioUrl+'?id='+studioId,{headers:auth});
+  check('studio HTTP reload returns persisted draft',studioReload.status===200&&studioReload.body.draft.title==='Site enregistré');
+  const studioConflict=await json(studioUrl,{method:'PUT',headers:auth,body:JSON.stringify({id:studioId,revision:1,draft:studioMade.body.draft})});
+  check('studio HTTP detects stale revision',studioConflict.status===409);
+  const studioAnonymous=await json(studioUrl+'?id='+studioId);
+  check('studio HTTP no anonymous document',studioAnonymous.status===401);
+  await json('http://127.0.0.1:8788/setup',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({rows:{cadence_studio_spaces:[],cadence_content_library:[],events:[event,{...event,id:'other-event',owner_id:'22222222-2222-4222-8222-222222222222'}]}})});
+  const contentUrl='http://127.0.0.1:8788/api/contents';
+  const record=await json(contentUrl,{method:'POST',headers:auth,body:JSON.stringify({source:'services',title:'Cocktail live',body:'Prestation originale',archived:false,owner_id:'FORGED'})});
+  check('library HTTP creates one owned content record',record.status===201&&record.body.revision===1&&!('owner_id' in record.body),JSON.stringify(record.body));
+  const otherLibrary=await json(contentUrl+'?source=services',{headers:studioOther});
+  check('library HTTP protects contents across accounts',otherLibrary.status===200&&otherLibrary.body.items.length===0);
+  const twoSites=[];
+  for(const name of ['metier-musicien','format-site']){
+    const version=name==='metier-musicien'?'1.1.0':'1.0.0';
+    // Both model versions are from the source catalogue; derive exact version
+    // using the imported catalogue in this test below.
+    const realVersion=studioModel(name)?.version||version;
+    const made=await json(studioUrl,{method:'POST',headers:auth,body:JSON.stringify({template:{id:name,version:realVersion},reuseIdentity:false})});
+    check('library site fixture created '+name,made.status===201,JSON.stringify(made.body));twoSites.push(made.body);
+  }
+  for(const site of twoSites){
+    const attached=await json(studioUrl,{method:'PUT',headers:auth,body:JSON.stringify({id:site.id,revision:1,draft:{...site.draft,sharedCollections:{services:[record.body.id]},linkedEventId:event.id}})});
+    check('site HTTP links a single library ID and an owned native event',attached.status===200&&attached.body.sharedRecords[0]?.id===record.body.id&&attached.body.draft.collections.services.length===0,JSON.stringify(attached.body));
+  }
+  const unifiedIndex=await json(studioUrl,{headers:auth});
+  check('unified private index lists original linked sites without draft or owner fields',unifiedIndex.status===200&&unifiedIndex.body.length===2&&unifiedIndex.body.every(row=>row.linkedEventId===event.id&&row.cover.startsWith('/images/one/')&&!('draft' in row)&&!('owner_id' in row)),JSON.stringify(unifiedIndex.body));
+  const otherIndex=await json(studioUrl,{headers:studioOther});
+  check('unified index stays within the authenticated owner',otherIndex.status===200&&otherIndex.body.length===0);
+  const badLink=await json(studioUrl,{method:'PUT',headers:auth,body:JSON.stringify({id:twoSites[0].id,revision:2,draft:{...twoSites[0].draft,linkedEventId:'other-event'}})});
+  check('site HTTP rejects another account event',badLink.status===400);
+  const revised=await json(contentUrl,{method:'PUT',headers:auth,body:JSON.stringify({...record.body,title:'Cocktail et soirée'})});
+  check('library HTTP edits the single source record',revised.status===200&&revised.body.revision===2);
+  for(const site of twoSites){const latest=await json(studioUrl+'?id='+site.id,{headers:auth});check('shared update appears on reload without new site revision',latest.status===200&&latest.body.revision===2&&latest.body.sharedRecords[0]?.title==='Cocktail et soirée');}
+  const foreign=await json(contentUrl,{method:'PUT',headers:studioOther,body:JSON.stringify({...revised.body,title:'FORGED'})});
+  check('library HTTP cross-account update denied',foreign.status===404);
+  const wrongSource=await json(studioUrl,{method:'PUT',headers:auth,body:JSON.stringify({id:twoSites[1].id,revision:2,draft:{...twoSites[1].draft,sharedCollections:{media:[record.body.id]}}})});
+  check('site HTTP rejects wrong collection',wrongSource.status===400);
+  const archived=await json(contentUrl,{method:'PUT',headers:auth,body:JSON.stringify({...revised.body,archived:true})});
+  check('library HTTP archives without deleting references',archived.status===200&&archived.body.archived);
+  const archivedSite=await json(studioUrl+'?id='+twoSites[0].id,{headers:auth});
+  check('site HTTP receives archive state for private preview',archivedSite.status===200&&archivedSite.body.sharedRecords[0]?.archived===true&&archivedSite.body.draft.sharedCollections.services[0]===record.body.id);
   console.log('upload body', JSON.stringify(debug.body));
 } finally {
   await stop(harness);

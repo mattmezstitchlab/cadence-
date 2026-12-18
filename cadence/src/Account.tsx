@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
@@ -7,7 +8,7 @@ import { browserAuth, claimLegacy } from './session';
 import { Logo } from './ui';
 import { Landing } from './Landing';
 import { publicFormats } from './catalog';
-import { accountHref, postAuthHref, validEventIntent } from './landing-routing.js';
+import { accountHref, postAuthHref, galleryModelId, validEventIntent } from './landing-routing.js';
 
 type Mode = 'connexion' | 'inscription' | 'recuperation';
 
@@ -18,7 +19,7 @@ export function Authenticated({ children }: { children: ReactNode }) {
   const accountPage = new URLSearchParams(window.location.search).has('compte');
   const home = hash === '#accueil' || hash === '#/accueil';
   useEffect(() => {
-    const sync = () => setHash(window.location.hash);
+    const sync = () => queueMicrotask(() => setHash(window.location.hash));
     window.addEventListener('hashchange', sync);
     return () => window.removeEventListener('hashchange', sync);
   }, []);
@@ -79,7 +80,7 @@ export function Authenticated({ children }: { children: ReactNode }) {
     );
   if (!session || accountPage) return <Account session={session} />;
   if (home) return <Landing />;
-  return children;
+  return <Fragment key={session.user.id}>{children}</Fragment>;
 }
 
 function Account({ session }: { session: Session | null }) {
@@ -87,8 +88,9 @@ function Account({ session }: { session: Session | null }) {
     new URLSearchParams(window.location.search).get('event'),
     publicFormats.map((format) => format.id),
   );
-  const accountReturn = accountHref(eventIntent);
-  const workspaceReturn = postAuthHref(eventIntent);
+  const destination = new URLSearchParams(window.location.search).get('destination');
+  const accountReturn = accountHref(eventIntent,destination);
+  const workspaceReturn = postAuthHref(eventIntent,destination);
   const [mode, setMode] = useState<Mode>(
     new URLSearchParams(window.location.search).get('intent') === 'inscription' ? 'inscription' : 'connexion',
   );
@@ -185,7 +187,7 @@ function Account({ session }: { session: Session | null }) {
             Se déconnecter
           </button>
           <a className="accent" href={workspaceReturn}>
-            Retour au planning
+            {destination&&galleryModelId("#"+destination)?"Reprendre mon modèle":"Retour à mes espaces"}
           </a>
         </>
       ) : (

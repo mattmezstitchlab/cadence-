@@ -1,0 +1,12 @@
+import type { StudioDraft } from './studio-document.js';
+export type ContentRecord={id:string;source:string;title:string;body:string;archived:boolean;revision:number;updated_at:string};
+export type ContentValues=Pick<ContentRecord,'source'|'title'|'body'|'archived'>;
+export type SharedLinks=Record<string,string[]>;
+export const contentSources:Readonly<Record<string,string>>;
+export const contentId:RegExp;
+export function isContentSource(x:unknown):boolean;
+export function normalizeContent(input:unknown):ContentValues|null;
+export function normalizeSharedLinks(input:unknown):SharedLinks|null;
+export function linkedIds(draft:StudioDraft):string[];
+export function projectContent(row:ContentRecord):ContentRecord;
+export function collectionView(draft:StudioDraft,source:string,records:ContentRecord[]):{key:string;id:string;title:string;body:string}[];

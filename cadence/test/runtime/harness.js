@@ -7,10 +7,12 @@ import documents from '../../api/documents.js';
 import events from '../../api/events.js';
 import guests from '../../api/guests.js';
 import music from '../../api/music.js';
+import studio from '../../api/studio.js';
+import contents from '../../api/contents.js';
 import { runtime } from '../../server/runtime.js';
 import { callHandler } from '../../server/worker-adapter.js';
 
-const handlers = { access, day, documents, events, guests, music };
+const handlers = { access, day, documents, events, guests, music, studio, contents };
 const state = { rows: {}, files: new Map(), quota: 'ok', loseUpdate: false, lastUpload: null };
 
 function match(row, filters) {
@@ -62,7 +64,7 @@ function query(table) {
   return api;
 }
 const fake = {
-  auth: { getUser: async () => ({ data: { user: { id: '11111111-1111-4111-8111-111111111111' } }, error: null }) },
+  auth: { getUser: async (token) => ({ data: { user: { id: token.startsWith('z')?'22222222-2222-4222-8222-222222222222':'11111111-1111-4111-8111-111111111111', user_metadata:{cadence_identity_v1:{name:'Carte privée',activity:'Saxophoniste'}} } }, error: null }) },
   rpc: async () => (state.quota === 'exceeded' ? { error: { code: 'P0001', message: 'quota' } } : { error: null }),
   from: query,
   storage: {

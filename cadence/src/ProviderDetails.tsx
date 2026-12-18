@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { providerCard } from './card-import';
 import { ArrowRight, ChevronRight, LoaderCircle, Plus, Trash2 } from 'lucide-react';
 import type { EditorProps } from './Editors';
 import type { Provider, Controls } from './model';
@@ -124,6 +125,12 @@ export function ProviderForm(props: EditorProps & { item: Provider; section?: nu
   const [busy, setBusy] = useState(false);
   const [note, write] = useState('');
   const [photoError, setPhotoError] = useState('');
+  const [cardNotice, setCardNotice] = useState('');
+  const [directoryQuery, setDirectoryQuery] = useState('');
+  const reusable = (props.reusableProviders || []).filter((entry, index, all) =>
+    all.findIndex(other => JSON.stringify(other) === JSON.stringify(entry)) === index &&
+    (entry.name + ' ' + entry.role).toLowerCase().includes(directoryQuery.toLowerCase().trim())
+  ).slice(0, 30);
   const [kind, setKind] = useState('Note');
   const exists = plan.providers.some((o) => o.id === p.id);
   const lines = plan.book.lines.filter((l) => l.provider === item.id);
@@ -235,6 +242,34 @@ export function ProviderForm(props: EditorProps & { item: Provider; section?: nu
       <div className="form-body">
         {tab === 0 && (
           <>
+            {!exists && !!props.reusableProviders?.length && <details>
+              <summary>Retrouver un prestataire de mes événements</summary>
+              <Field label="Rechercher par nom ou métier" value={directoryQuery} onChange={setDirectoryQuery} />
+              {reusable.map((entry, index) => <button key={index} type="button" className="btn" onClick={() => {
+                set(current => ({ ...current, ...entry }));
+                setCardNotice('Coordonnées reprises. Vérifiez la fiche avant de l’ajouter.');
+              }}>{entry.name}{entry.role ? ' · ' + entry.role : ''}</button>)}
+              {!reusable.length && <p>Aucun résultat.</p>}
+            </details>}
+            {!exists && <div>
+              <label className="btn file-pick">
+                Importer une carte AIME publique
+                <input type="file" accept=".json,application/json" onChange={async (event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (!file) return;
+                  try {
+                    if (!file.size || file.size > 8 * 1024 * 1024) throw new Error('Fichier JSON de 8 Mo maximum.');
+                    const card = providerCard(JSON.parse(await file.text()));
+                    set(current => ({ ...current, ...card }));
+                    setCardNotice('Carte importée dans le formulaire. Vérifiez les informations avant d’ajouter le prestataire.');
+                  } catch (error) {
+                    setCardNotice(error instanceof Error ? error.message : 'Import impossible.');
+                  }
+                }} />
+              </label>
+              {cardNotice && <p role="status">{cardNotice}</p>}
+            </div>}
             <div className="profile-heading">
               <div className="profile-photo">
                 <Avatar person={p} size={68} eventId={plan.id} />

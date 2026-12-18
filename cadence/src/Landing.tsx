@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   ArrowUpRight,
   Check,
@@ -22,9 +22,11 @@ import { cachedLaunch, deskBase, hasLocal } from './offline';
 import { publicFormats } from './catalog';
 import { previewCategories, previewMoments, previewTasks, previewTracks } from './preview-data';
 import { browserAuth } from './session';
-import { accountHref, eventStartHref, validEventIntent } from './landing-routing.js';
+import { accountHref, eventStartHref, validEventIntent, galleryHref } from './landing-routing.js';
 import type { PreviewFeature } from './landing-routing.js';
 import { RoleDesk, MinisiteSlide } from './RoleDesks';
+import { LandingDock } from './OneDock';
+const PublicGallery=lazy(()=>import('./OneGallery'));
 import './landing.css';
 import './playlist.css';
 import './landing-preview-responsive.css';
@@ -639,7 +641,7 @@ export function ShowcaseExperience() {
       </div>
       <div className="product-layout">
         <div className="product-copy">
-          <p className="product-index">{slide.index}</p>
+
           <h3>{slide.title}</h3>
           <p>{slide.lede}</p>
           <div className="product-features" role="group" aria-label={`Fonctions ${slide.title}`}>
@@ -681,8 +683,8 @@ const universalEntries = [
     lede: 'Retrouver une invitation, participer à un événement et créer sa carte personnelle.',
     action: 'Participer',
     note: 'L’invitation se retrouve avec le lien envoyé par l’organisateur. La recherche publique n’est pas ouverte.',
-    image: '/images/table.webp',
-    alt: 'Une table dressée pour un moment partagé',
+    image: '/images/guide-les-personnes.webp',
+    alt: 'Portrait de profil sur un fond lumineux',
   },
   {
     id: 'organisateurs',
@@ -691,8 +693,8 @@ const universalEntries = [
     lede: 'Imaginer, organiser, coordonner et profiter de son événement.',
     action: 'Organiser',
     note: '',
-    image: '/images/mariage.webp',
-    alt: 'Un couple de mariés dans un jardin au coucher du soleil',
+    image: '/images/guide-evenements.webp',
+    alt: 'Un événement partagé',
   },
   {
     id: 'professionnels',
@@ -701,7 +703,7 @@ const universalEntries = [
     lede: 'Présenter son activité et collaborer aux événements.',
     action: 'Présenter mon activité',
     note: 'Le registre public des professionnels n’est pas encore ouvert.',
-    image: '/images/portrait1.webp',
+    image: '/images/guide-professionnels.webp',
     alt: 'Portrait d’un professionnel',
   },
   {
@@ -729,7 +731,7 @@ const universalEntries = [
 function universalIndex() {
   const id = window.location.hash.replace(/^#/, '');
   const index = universalEntries.findIndex((entry) => entry.id === id);
-  return index < 0 ? 0 : index;
+  return index;
 }
 
 export function Landing() {
@@ -738,73 +740,50 @@ export function Landing() {
   const pending = pendingCreationIntent();
   const offlinePack = (cachedLaunch || !navigator.onLine) && hasLocal();
   const create = eventStartHref(connected, pending);
-  const enter = offlinePack ? deskBase() : connected ? '/#planning' : accountHref(pending);
-  const enterLabel = offlinePack ? 'Ouvrir le pack' : connected ? 'Mes événements' : 'Connexion';
+  const enter = offlinePack ? deskBase() : connected ? '/#bureau' : accountHref(pending);
+  const enterLabel = offlinePack ? 'Ouvrir le pack' : connected ? 'Mes espaces' : 'Connexion';
   const [index, choose] = useState(universalIndex);
-  const entry = universalEntries[index];
+  const entry = universalEntries[index] || universalEntries[0];
+  const [detail,setDetail] = useState(window.location.hash);
+  const home = index < 0;
+  const tools = detail === "#fonctions";
+  const events = detail === "#evenements";
+  const galleryHome=home&&!tools&&!events;
 
   useEffect(() => {
-    const select = () => choose(universalIndex());
+    const select = () => { choose(universalIndex()); setDetail(window.location.hash); };
     window.addEventListener('hashchange', select);
     return () => window.removeEventListener('hashchange', select);
   }, []);
 
-  const selectEntry = (id: string) => {
-    const next = universalEntries.findIndex((item) => item.id === id);
-    if (next < 0) return;
-    choose(next);
-    const url = `${window.location.pathname}${window.location.search}#${id}`;
-    window.history.replaceState(window.history.state, '', url);
-  };
+  useEffect(() => {
+    if (tools || events) document.getElementById(detail.slice(1))?.scrollIntoView();
+    else window.scrollTo(0,0);
+  }, [detail,tools,events]);
 
   const actionHref =
     entry.id === 'organisateurs'
       ? create
-      : entry.id === 'participants' || entry.id === 'professionnels'
+      : entry.id === 'professionnels'
+        ? (connected ? '/#bureau' : accountHref())
+        : entry.id === 'sites-internet'
+        ? galleryHref(connected,'site')
+        : entry.id === 'participants'
         ? `https://lemondeaime.com/point-zero/#${entry.id}`
         : `https://lemondeaime.com/#${entry.id}`;
 
   return (
-    <div className="landing">
+    <div className={"landing simple-landing"+(galleryHome?" website-landing":"")}>
       <header className="landing-header">
         <div className="landing-limit landing-header-inner">
-          <a className="landing-logo" href="#participants" aria-label="CADENCE, accueil" onClick={(event) => {
-            if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button) return;
-            event.preventDefault();
-            selectEntry('participants');
-          }}>
-            <Logo />
-          </a>
-          <details className="app-switch">
-            <summary>Applications</summary>
-            <div>
-              <a href="https://lemondeaime.com/">AIME ONE</a>
-              <a href="#accueil" aria-current="page">CADENCE</a>
-              <a href="https://lemondeaime.com/point-zero/">POINT ZÉRO</a>
-            </div>
-          </details>
-          <nav className="landing-nav" aria-label="Navigation principale">
-            {universalEntries.map((item) => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                aria-current={item.id === entry.id ? 'page' : undefined}
-                onClick={(event) => {
-                  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button) return;
-                  event.preventDefault();
-                  selectEntry(item.id);
-                }}
-              >
-                {item.menu}
-              </a>
-            ))}
-          </nav>
+          <a className="landing-logo" href="#accueil" aria-label="CADENCE, accueil"><Logo /></a>
           <a className="landing-account" href={enter}>{enterLabel}</a>
         </div>
       </header>
 
       <main id="accueil">
-        <section className="hero" aria-labelledby="hero-title">
+        {galleryHome&&<div className="landing-limit website-gallery"><Suspense fallback={<p role="status">Ouverture des modèles…</p>}><PublicGallery publicMode connected={connected}/></Suspense></div>}
+        {!home&&!tools&&!events&&<section className="hero" aria-labelledby="hero-title">
           <img
             key={entry.id}
             className="hero-photo"
@@ -817,44 +796,35 @@ export function Landing() {
           <div className="hero-shade" />
           <div className="hero-inner landing-limit">
             <div className="hero-copy">
-              <p className="hero-eyebrow">{entry.menu}</p>
+
               <h1 id="hero-title">{entry.title}</h1>
               <p className="hero-lede">{entry.lede}</p>
-              {entry.note && <p className="hero-note">{entry.note}</p>}
+              {!home && entry.note && <p className="hero-note">{entry.note}</p>}
               <div className="hero-actions">
-                <a
-                  className="landing-button landing-button-light"
-                  href={actionHref}
-                  {...(actionHref.startsWith('http') ? { target: '_blank', rel: 'noreferrer' } : {})}
-                >
-                  {entry.action}<ArrowUpRight size={17} />
-                </a>
+                <a className="landing-button landing-button-light" href={actionHref}>{entry.action}<ArrowUpRight size={17}/></a>
               </div>
             </div>
-            <p className="hero-signature">CADENCE <span /> Chaque événement a son rythme.</p>
-          </div>
-          <a className="hero-scroll" href="#fonctions" aria-label="Dérouler — découvrir les fonctionnalités">
-            <span /> Dérouler
-          </a>
-        </section>
 
-        <section className="showcase-section" id="fonctions" aria-labelledby="showcase-title">
+          </div>
+        </section>}
+
+        {tools&&<section className="showcase-section" id="fonctions" aria-labelledby="showcase-title">
           <div className="landing-limit">
             <ShowcaseExperience />
           </div>
-        </section>
+        </section>}
 
-        <section className="event-section" id="evenements" aria-labelledby="events-title">
+        {events&&<section className="event-section" id="evenements" aria-labelledby="events-title">
           <div className="landing-limit">
             <div className="event-intro">
               <div>
-                <p className="eyebrow">Une même exigence, douze univers</p>
+
                 <h2 id="events-title">À chaque événement, son rythme.</h2>
               </div>
               <p>Choisissez votre format : la création s’ouvrira au bon endroit, sans rien lancer à votre place.</p>
             </div>
             <ul className="event-grid">
-              {formats.map((format, index) => (
+              {formats.map((format) => (
                 <li key={format.id}>
                   <a
                     className="event-card"
@@ -863,7 +833,7 @@ export function Landing() {
                   >
                     <span className="event-card-image">
                       <img src={format.cover} alt="" loading="lazy" width="640" height="480" />
-                      <span className="event-card-index">{String(index + 1).padStart(2, '0')}</span>
+
                     </span>
                     <span className="event-card-caption">
                       <span className="event-card-icon"><SymbolIcon name={format.icon} size={18} /></span>
@@ -875,10 +845,10 @@ export function Landing() {
               ))}
             </ul>
           </div>
-        </section>
+        </section>}
       </main>
 
-      <footer className="landing-footer">
+      {(tools||events)&&<footer className="landing-footer">
         <div className="landing-limit footer-main">
           <div className="footer-brand">
             <Logo />
@@ -895,7 +865,8 @@ export function Landing() {
           <span>CADENCE · ORGANISER, COORDONNER, PROFITER.</span>
           <a href="#accueil">Retour en haut ↑</a>
         </div>
-      </footer>
+      </footer>}
+      <LandingDock connected={connected} enter={enter} models={connected?'/#modeles':accountHref(undefined,'modeles')} create={create} websiteOnly={galleryHome}/>
     </div>
   );
 }

@@ -78,6 +78,7 @@ test('a foreign origin is not reflected', async () => {
 test('API routes stay JSON and are not the application shell', async () => {
   assert.deepEqual(Object.keys(routes).sort(), [
     '/api/access',
+    '/api/contents',
     '/api/day',
     '/api/documents',
     '/api/events',
@@ -85,7 +86,14 @@ test('API routes stay JSON and are not the application shell', async () => {
     '/api/guests',
     '/api/music',
     '/api/site',
+    '/api/studio',
   ]);
+  const library = await callHandler(routes['/api/contents'], new Request('https://cadence.example/api/contents?source=services'));
+  assert.equal(library.status,401);
+  assert.match(library.headers.get('content-type'), /application\/json/);
+  const studio = await callHandler(routes['/api/studio'], new Request('https://cadence.example/api/studio'));
+  assert.equal(studio.status,401);
+  assert.match(studio.headers.get('content-type'), /application\/json/);
   const missing = apiResponse(404, 'Introuvable.');
   assert.equal(missing.status, 404);
   assert.deepEqual(await missing.json(), { error: 'Introuvable.' });

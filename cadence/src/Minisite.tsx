@@ -1,5 +1,6 @@
+import { EventTools, OneDock } from './OneDock';
 import { useEffect, useRef, useState } from 'react';
-import type { Format, Plan } from './model';
+import type { Format, Plan, Tab } from './model';
 import { request } from './model';
 import type { Guest, SiteConfig, SitePhase } from './management';
 import type { Commit } from './model';
@@ -8,6 +9,9 @@ import { useMusic } from './music';
 import { PASS_DAYS, defaultSite, hashToken, projectSite, sanitizeSite, timeZones } from '../server/site.js';
 import { SiteCanvas, type SiteViewData } from './SiteView';
 import { PublicMomentButton } from './ui';
+import { readAccountIdentity } from './identity-account';
+import { identityPresentation } from './identity';
+import { eventModel } from '../server/model-templates.js';
 
 const publicSiteOrigin = (() => {
   const value = import.meta.env.NEXT_PUBLIC_CADENCE_PUBLIC_ORIGIN?.trim() || '';
@@ -61,11 +65,13 @@ export function Minisite({
   format,
   commit,
   saving,
+  navigate,
 }: {
   plan: Plan;
   format: Format;
   commit: Commit;
   saving: boolean;
+  navigate:(tab:Tab)=>void;
 }) {
   const music = useMusic();
   const [site, setSite] = useState<SiteConfig>(
@@ -78,11 +84,25 @@ export function Minisite({
     const dialog = previewDialog.current;
     if (mode === 'preview' && dialog && !dialog.open) dialog.showModal();
   }, [mode]);
+  const [tools, setTools] = useState<'none' | 'sections' | 'settings' | 'event'>('none');
+  const [advanced, setAdvanced] = useState(false);
   const [frame, setFrame] = useState<'desktop' | 'mobile'>('desktop');
   const [phase, setPhase] = useState<SitePhase>('before');
   const [selected, setSelected] = useState('cover');
+  const [personal,setPersonal]=useState(false);
   const [dragged, setDragged] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
+  const [cardText, setCardText] = useState('');
+  const [cardBusy, setCardBusy] = useState(false);
+  async function prepareCard() {
+    setCardBusy(true);setProblem('');
+    try {
+      const {card} = await readAccountIdentity();
+      if (!card) throw new Error('Créez d’abord votre carte dans Mes espaces.');
+      setCardText(identityPresentation(card));
+    } catch (e) {setProblem(e instanceof Error ? e.message : 'Carte indisponible.');}
+    finally {setCardBusy(false);}
+  }
   const [people, setPeople] = useState<Guest[]>([]);
   const [issued, setIssued] = useState<Record<string, string>>({});
   const [, refresh] = useState(0);
@@ -159,6 +179,18 @@ export function Minisite({
       setProblem(error instanceof Error ? error.message : 'Import impossible.');
     }
   }
+  const selectedModel = site.template ? eventModel(site.template.id) : null;
+  async function importModelCover() {
+    if (!selectedModel) return;
+    setCardBusy(true);setProblem('');
+    try {
+      const response=await fetch(selectedModel.cover);
+      if(!response.ok) throw new Error('Couverture indisponible.');
+      const blob=await response.blob();
+      await upload(new File([blob],selectedModel.id+'.webp',{type:'image/webp'}),cover=>setSite(current=>({...current,cover,coverPublished:false})));
+    } catch(e) {setProblem(e instanceof Error ? e.message : 'Couverture indisponible.');}
+    finally {setCardBusy(false);}
+  }
   async function save() {
     const clean = sanitizeSite(site) as SiteConfig | null;
     if (!clean) {
@@ -175,40 +207,60 @@ export function Minisite({
   }
   return (
     <section className="site-editor">
-      <div className="site-modes" role="tablist" aria-label="Mini-site">
-        {(
-          [
-            ['edit', 'Modifier'],
-            ['preview', 'Aperçu'],
-            ['share', 'Partager'],
-          ] as const
-        ).map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)}>
-            {label}
-          </button>
-        ))}
-        <button type="button" className="btn primary" disabled={saving} onClick={() => void save()}>
-          Enregistrer
-        </button>
+      <div className="site-modes simple-site-modes" aria-label="Mini-site">
+        {mode==='share'?<button onClick={()=>setMode('edit')}>Modifier</button>:<button onClick={()=>setMode('preview')}>Aperçu</button>}
+        {mode!=='share'&&<button onClick={()=>setMode('share')}>Partager</button>}
+        <button type="button" className="btn primary" disabled={saving} onClick={()=>void save()}>Enregistrer</button>
       </div>
       {problem && <p role="alert">{problem}</p>}
       {mode === 'edit' && (
-        <div className="site-phases" role="tablist" aria-label="Temporalité affichée">
-          {(
-            [
-              ['before', 'Avant'],
-              ['day', 'Jour J'],
-              ['after', 'Après'],
-            ] as const
-          ).map(([id, label]) => (
-            <button key={id} type="button" aria-pressed={phase === id} onClick={() => choosePhase(id)}>
-              {label}
-            </button>
-          ))}
-          <span className="form-note">Aperçu indépendant de la date. L’identité et le lien invité restent communs.</span>
+        <div className="site-studio site-tools-none">
+          <div className="site-studio-canvas">
+            <div className={`site-frame ${frame}`}>{view && <SiteCanvas view={view} preview onEditSection={id=>{setSelected(id);setPersonal(false);setTools('settings');}}/>}</div>
+          </div>
         </div>
       )}
       {mode === 'edit' && (
+        <OneDock zone={tools==='sections'?'plus':tools==='event'?'ai':tools==='settings'?(personal?'me':'ai'):null} onSelect={zone=>{
+          if(!zone){setTools('none');return;}
+          if(zone==='plus'){setTools('sections');return;}
+          if(zone==='ai'){setTools('event');return;}
+          setPersonal(zone==='me');setSelected(zone==='me'?'story':selected==='all'?(rows[0]?.id||'story'):selected);setTools('settings');
+        }} titles={{ai:tools==='settings'?'Modifier':'Outils',plus:'Rubriques',me:'Personnaliser'}}>
+          {tools==='event'?<div className="one-tool-list"><EventTools current="site" navigate={to=>{const original=sanitizeSite(plan.book.site)||defaultSite(plan.format_id);if((JSON.stringify(site)!==JSON.stringify(original)||JSON.stringify(docs)!==JSON.stringify(plan.book.docs))&&!window.confirm('Quitter sans enregistrer le mini-site ?'))return;navigate(to);}}/><button onClick={()=>{setPersonal(false);setTools('settings');}}>Modifier une rubrique</button></div>:tools==='sections'?          <aside className="site-studio-sidebar" aria-label="Sections du mini-site">
+          <label>Moment du site <select aria-label="Moment du site" value={phase} onChange={e=>choosePhase(e.target.value as SitePhase)}><option value="before">Avant</option><option value="day">Jour J</option><option value="after">Après</option></select></label>
+          <div className="site-sections">
+            {rows.map((section, index) => (
+              <div key={section.id} className={selected === section.id ? "site-section-active" : ""} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (!dragged || dragged === section.id) return; const next = rows.slice(); const from = next.findIndex(item => item.id === dragged); if (from < 0) return; const [item] = next.splice(from, 1); next.splice(index, 0, item); writeRows(next); setDragged(null); }}>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={section.visible}
+                    disabled={section.id === 'guestbook'}
+                    onChange={(event) =>
+                      writeRows(
+                        rows.map((item) =>
+                          item.id === section.id ? { ...item, visible: section.id === 'guestbook' ? false : event.target.checked } : item,
+                        ),
+                      )
+                    }
+                  />
+                  </label>
+                <button type="button" className="site-section-name" aria-pressed={selected === section.id} draggable onDragStart={(event) => { event.dataTransfer.setData("text/plain", section.id); setDragged(section.id); }} onDragEnd={() => setDragged(null)} onClick={() => { setSelected(section.id); setPersonal(false); setTools("settings"); }}>{names[section.id]}</button>
+                <button type="button" aria-label={`Monter ${names[section.id]}`} onClick={() => move(index, -1)}>
+                  ↑
+                </button>
+                <button type="button" aria-label={`Descendre ${names[section.id]}`} onClick={() => move(index, 1)}>
+                  ↓
+                </button>
+              </div>
+            ))}
+          </div>
+          </aside> :           <div className="site-edit site-studio-settings">
+
+          <label>{personal?'Personnaliser':'Modifier'}<select value={selected} onChange={e=>setSelected(e.target.value)}>{Array.from(new Set([...rows.map(r=>r.id),'story','appearance','all',selected])).map(id=><option key={id} value={id}>{id==='all'?'Tous les paramètres':id==='appearance'?'Apparence':names[id]||id}</option>)}</select></label>
+          <details className="site-event-tools"><summary>Affichage et temporalité</summary><label>Moment du site<select value={phase} onChange={e=>choosePhase(e.target.value as SitePhase)}><option value="before">Avant</option><option value="day">Jour J</option><option value="after">Après</option></select></label><label>Écran<select value={frame} onChange={e=>setFrame(e.target.value as 'desktop'|'mobile')}><option value="desktop">Ordinateur</option><option value="mobile">Mobile</option></select></label><button type="button" className="btn" aria-pressed={advanced} onClick={()=>setAdvanced(!advanced)}>Réglages avancés</button></details>
+          {advanced && (
         <div className="site-live">
           <label>
             Affichage invité
@@ -234,45 +286,6 @@ export function Minisite({
           </label>
         </div>
       )}
-      {mode === 'edit' && (
-        <div className="site-studio">
-          <aside className="site-studio-sidebar" aria-label="Sections du mini-site">
-          <h3>Sections</h3>
-          <div className="site-sections">
-            {rows.map((section, index) => (
-              <div key={section.id} className={selected === section.id ? "site-section-active" : ""} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); if (!dragged || dragged === section.id) return; const next = rows.slice(); const from = next.findIndex(item => item.id === dragged); if (from < 0) return; const [item] = next.splice(from, 1); next.splice(index, 0, item); writeRows(next); setDragged(null); }}>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={section.visible}
-                    disabled={section.id === 'guestbook'}
-                    onChange={(event) =>
-                      writeRows(
-                        rows.map((item) =>
-                          item.id === section.id ? { ...item, visible: section.id === 'guestbook' ? false : event.target.checked } : item,
-                        ),
-                      )
-                    }
-                  />
-                  </label>
-                <button type="button" className="site-section-name" aria-pressed={selected === section.id} draggable onDragStart={(event) => { event.dataTransfer.setData("text/plain", section.id); setDragged(section.id); }} onDragEnd={() => setDragged(null)} onClick={() => setSelected(section.id)}>{names[section.id]}</button>
-                <button type="button" aria-label={`Monter ${names[section.id]}`} onClick={() => move(index, -1)}>
-                  ↑
-                </button>
-                <button type="button" aria-label={`Descendre ${names[section.id]}`} onClick={() => move(index, 1)}>
-                  ↓
-                </button>
-              </div>
-            ))}
-          </div>
-          </aside>
-          <div className="site-studio-canvas">
-            <div className="site-modes"><button type="button" aria-pressed={frame === "desktop"} onClick={() => setFrame("desktop")}>Ordinateur</button><button type="button" aria-pressed={frame === "mobile"} onClick={() => setFrame("mobile")}>Mobile</button></div>
-            <div className={`site-frame ${frame}`}>{view && <SiteCanvas view={view} preview />}</div>
-          </div>
-          <div className="site-edit site-studio-settings">
-          <h3>{names[selected] || "Personnalisation"}</h3>
-          <button type="button" className="btn" onClick={() => setSelected("all")}>Tous les paramètres</button>
           <div className="site-context-fields">
           <div className="site-context-group" hidden={selected !== "program" && selected !== "all"}>
           <details className="site-studio-moments"><summary>Moments visibles dans le programme</summary>
@@ -287,6 +300,12 @@ export function Minisite({
           </details>
           </div>
           <div className="site-context-group" hidden={selected !== "story" && selected !== "all"}>
+          <button className="btn" type="button" disabled={cardBusy} onClick={()=>void prepareCard()}>Reprendre ma carte</button>
+          {cardText && <div className="panel" style={{padding:12}}>
+            <p className="form-note">Ce texte sera copié dans la présentation du site. Vérifiez-le avant de l’enregistrer.</p>
+            <p style={{whiteSpace:'pre-wrap'}}>{cardText}</p>
+            <div className="site-modes"><button type="button" onClick={()=>{setSite(current=>({...current,story:cardText}));setCardText('');}}>Remplacer la présentation</button><button type="button" onClick={()=>setCardText('')}>Annuler</button></div>
+          </div>}
           <label>
             Présentation
             <textarea value={site.story} maxLength={2000} onChange={(event) => setSite({ ...site, story: event.target.value })} />
@@ -308,7 +327,7 @@ export function Minisite({
             <textarea value={site.stay} maxLength={2000} onChange={(event) => setSite({ ...site, stay: event.target.value })} />
           </label>
           </div>
-          <div className="site-context-group" hidden={selected !== "cover" && selected !== "all"}>
+          <div className="site-context-group" hidden={selected !== "cover" && selected !== "appearance" && selected !== "all"}>
           <label>
             Typographie des titres
             <select
@@ -316,7 +335,7 @@ export function Minisite({
               onChange={(event) => setSite({ ...site, titleFont: event.target.value as SiteConfig['titleFont'] })}
             >
               <option value="serif">Playfair Display</option>
-              <option value="sans">DM Sans</option>
+              <option value="sans">Outfit</option>
             </select>
           </label>
           <label>
@@ -326,6 +345,11 @@ export function Minisite({
               <option value="ink">Noir</option>
             </select>
           </label>
+          {selectedModel && <div className="panel" style={{padding:12}}>
+            <p><strong>{selectedModel.name}</strong></p>
+            <p className="form-note">La couverture du modèle est visible dans l’aperçu privé. Pour l’utiliser sur le site partagé, importez-la puis cochez sa publication.</p>
+            <button type="button" className="btn" disabled={cardBusy || saving} onClick={()=>void importModelCover()}>Utiliser la couverture du modèle</button>
+          </div>}
           <label className="btn slim file-pick">
             Photo de couverture
             <input
@@ -478,25 +502,7 @@ export function Minisite({
             </button>
           )}
           </div>
-          <div className="site-context-group" hidden={phase === "before" || selected === "all" || selected !== rows[0]?.id}>
-          <label>
-            Typographie des titres
-            <select
-              value={site.titleFont}
-              onChange={(event) => setSite({ ...site, titleFont: event.target.value as SiteConfig['titleFont'] })}
-            >
-              <option value="serif">Playfair Display</option>
-              <option value="sans">DM Sans</option>
-            </select>
-          </label>
-          <label>
-            Couleur
-            <select value={site.tone} onChange={(event) => setSite({ ...site, tone: event.target.value as SiteConfig['tone'] })}>
-              <option value="paper">Blanc</option>
-              <option value="ink">Noir</option>
-            </select>
-          </label>
-          </div>
+
           </div>
           {["places","team","music","rsvp","clock","now","program","seat","playlist"].includes(selected) && <p className="form-note">Cette section utilise les informations de l’événement. Modifiez-les dans les outils CADENCE correspondants.</p>}
           {selected === "guestbook" && <p className="form-note">Le livre d’or n’est pas relié. Aucun message n’est enregistré.</p>}
@@ -505,8 +511,8 @@ export function Minisite({
             Le titre, la date, le lieu, le programme, les prestataires autorisés et les réponses proviennent de
             l’événement. Les montants, contrats et coordonnées privées ne sont pas publiés.
           </p>
-          </div>
-        </div>
+          </div>}
+        </OneDock>
       )}
       {mode === 'preview' && (
         <dialog ref={previewDialog} aria-label="Aperçu invité" onCancel={(event) => { event.preventDefault(); setMode('edit'); }} style={{ position: 'fixed', inset: 0, width: '100%', maxWidth: 'none', height: '100%', maxHeight: 'none', margin: 0, padding: 0, border: 0, background: '#f5f5f5', color: '#171717', overflow: 'auto' }}>
